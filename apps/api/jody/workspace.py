@@ -7,7 +7,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, StringConstraints, ValidationInfo, field_validator
-from sqlalchemy import Connection, Select, Table, delete, func, select, text, true, update
+from sqlalchemy import (
+    Connection,
+    Select,
+    String,
+    Table,
+    cast,
+    delete,
+    func,
+    select,
+    text,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .career.inference import terms
@@ -33,6 +45,7 @@ from .tables import (
     mail,
     observations,
     outreach,
+    packets,
     projects,
     settings,
     sources,
@@ -258,7 +271,14 @@ def overview(request: Request, owner: Owner) -> Workspace:
                         jobs.c.role, func.left(func.split_part(jobs.c.description, "\n", 1), 120)
                     ).label("title"),
                     applications.c.method.label("detail"),
-                    applications.c.status,
+                    func.coalesce(
+                        select(packets.c.state)
+                        .where(packets.c.application_id == applications.c.id)
+                        .order_by(packets.c.revision.desc())
+                        .limit(1)
+                        .scalar_subquery(),
+                        cast(applications.c.status, String),
+                    ).label("status"),
                     applications.c.created_at,
                 ).select_from(applications.join(jobs, applications.c.job_id == jobs.c.id)),
                 applications,

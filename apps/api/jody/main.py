@@ -22,6 +22,7 @@ from .config import redis_url
 from .contracts import Error, Live, Ready
 from .controls import controls
 from .gmail.worker import router as gmail
+from .handoff import router as handoff
 from .integration_setup import callback_contract
 from .routes import router
 from .security import encryption_key, runtime_engine
@@ -59,6 +60,7 @@ app.include_router(resumes_api)
 app.include_router(career)
 app.include_router(bridge)
 app.include_router(workspace)
+app.include_router(handoff)
 
 
 @app.middleware("http")
@@ -118,7 +120,7 @@ def ready(request: Request, response: Response) -> Ready:
                 conn.scalar(
                     text("""
                 SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'vector')
-                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0008_packages')
+                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0009_handoff')
             """)
                 )
             )

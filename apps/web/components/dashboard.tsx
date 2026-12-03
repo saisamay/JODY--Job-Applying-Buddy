@@ -1,5 +1,6 @@
 "use client";
 import { ResumePackages } from "./resume-packages";
+import { ApplicationHandoff, AnswerVault } from "./application-handoff";
 import { gmailSource } from "../lib/gmail-display";
 import {
   JobScreening,
@@ -395,12 +396,34 @@ function Records({
 function Board({ data }: { data: WorkspaceEntry[] }) {
   const columns = [
     ["Saved", ["discovered"]],
-    ["Preparing", ["pending_approval", "tailoring"]],
+    [
+      "Preparing",
+      [
+        "pending_approval",
+        "tailoring",
+        "needs_clarification",
+        "prepared",
+        "awaiting_approval",
+        "approved",
+        "handoff_started",
+        "uncertain",
+      ],
+    ],
     [
       "In progress",
-      ["applied", "outreach_active", "shortlisted", "assessment", "interview"],
+      [
+        "applied",
+        "submitted",
+        "outreach_active",
+        "shortlisted",
+        "assessment",
+        "interview",
+      ],
     ],
-    ["Closed", ["offer", "rejected", "scam_blocked", "skipped"]],
+    [
+      "Closed",
+      ["offer", "rejected", "scam_blocked", "skipped", "cancelled", "failed"],
+    ],
   ] as const;
   return (
     <div className="board">
@@ -609,6 +632,10 @@ export function Dashboard({
           {["discovery", "resumes", "applications"].includes(id) && (
             <ResumePackages jobs={data.jobs} paused={paused} />
           )}
+          {["applications", "discovery", "approvals"].includes(id) && (
+            <ApplicationHandoff jobs={data.jobs} paused={paused} />
+          )}
+          {["settings", "applications"].includes(id) && <AnswerVault />}
           {id === "applications" && <Board data={data.applications} />}
           {id === "approvals" && (
             <Records

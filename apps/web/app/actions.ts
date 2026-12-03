@@ -9,6 +9,10 @@ import {
   candidateApi,
   workspaceApi,
   packagesApi,
+  handoffApi,
+  type PacketInput,
+  type PacketDecision,
+  type VaultInput,
   gmailApi,
   policyApi,
   type Comparison,
@@ -368,6 +372,59 @@ export async function resumePackages(
       ids,
       report: selected ? await packagesApi.read(t, selected) : null,
     };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+export async function applicationPacket(
+  job: string,
+  command:
+    | { op: "read" }
+    | { op: "prepare"; input: PacketInput }
+    | { op: "decision"; id: string; input: PacketDecision },
+) {
+  try {
+    const t = await ownerToken();
+    if (command.op === "prepare")
+      await handoffApi.prepare(t, command.input, randomUUID());
+    if (command.op === "decision")
+      await handoffApi.decide(t, command.id, command.input, randomUUID());
+    const [view, versions] = await Promise.all([
+      handoffApi.view(t, job),
+      packagesApi.versions(t, job),
+    ]);
+    if (command.op !== "read") revalidatePath("/workspace");
+    return { view, versions };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+export async function manageAnswers(
+  command:
+    | { op: "read" }
+    | { op: "save"; input: VaultInput }
+    | { op: "remove"; id: string },
+) {
+  try {
+    const t = await ownerToken();
+    if (command.op === "save")
+      await handoffApi.save(t, command.input, randomUUID());
+    if (command.op === "remove")
+      await handoffApi.remove(t, command.id, randomUUID());
+    return { records: await handoffApi.vault(t) };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+export async function handoffCopy(
+  id: string,
+  field: "body" | "subject" | "destination" | "answer",
+  index: number,
+) {
+  try {
+    const m = await handoffApi.material(await ownerToken(), id);
+    return { value: field === "answer" ? m.answers[index]?.value : m[field] };
   } catch (e) {
     return { error: message(e) };
   }

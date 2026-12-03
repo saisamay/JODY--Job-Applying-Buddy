@@ -304,6 +304,8 @@ def preview(payload: PreviewRequest, request: Request, owner: Owner) -> Preview:
                     answers[field] = str(payload.resume_id)
                 else:
                     questions[field] = "Which resume should be attached to this application?"
+            elif field in {"work_authorization", "availability", "salary_expectations"}:
+                questions[field] = "Confirm this answer for the current application."
             elif not draft.values.get(field) or field not in Fields.model_fields:
                 questions[field] = f"Please provide {field} for this application."
             elif (

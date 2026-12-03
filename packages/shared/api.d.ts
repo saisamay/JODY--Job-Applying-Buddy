@@ -896,6 +896,130 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/handoff/vault": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Vault List */
+    get: operations["vault_list_api_v1_handoff_vault_get"];
+    put?: never;
+    /** Vault Save */
+    post: operations["vault_save_api_v1_handoff_vault_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/handoff/vault/{aid}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Vault Remove */
+    delete: operations["vault_remove_api_v1_handoff_vault__aid__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/handoff/packets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Packet Prepare */
+    post: operations["packet_prepare_api_v1_handoff_packets_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/handoff/packets/{aid}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Historical Packet */
+    get: operations["historical_packet_api_v1_handoff_packets__aid__get"];
+    put?: never;
+    /** Packet Decision */
+    post: operations["packet_decision_api_v1_handoff_packets__aid__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/handoff/jobs/{jid}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** View */
+    get: operations["view_api_v1_handoff_jobs__jid__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/handoff/packets/{aid}/material": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Handoff Material */
+    get: operations["handoff_material_api_v1_handoff_packets__aid__material_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/handoff/clarifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Clarification Hooks
+     * @description Current durable inbox hooks for a later opt-in notification consumer.
+     */
+    get: operations["clarification_hooks_api_v1_handoff_clarifications_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health/live": {
     parameters: {
       query?: never;
@@ -1141,6 +1265,34 @@ export interface components {
     Consent: {
       /** Url */
       url: string;
+    };
+    /** Decision */
+    Decision: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action:
+        | "request"
+        | "approve"
+        | "reject"
+        | "cancel"
+        | "begin"
+        | "submitted"
+        | "uncertain"
+        | "failed";
+      /** Digest */
+      digest: string;
+      /**
+       * Acknowledge Gaps
+       * @default false
+       */
+      acknowledge_gaps: boolean;
+      /**
+       * Reference
+       * @default
+       */
+      reference: string;
     };
     /** Decisions */
     Decisions: {
@@ -1454,6 +1606,49 @@ export interface components {
        */
       cover_letter: boolean;
     };
+    /** PacketPreparation */
+    PacketPreparation: {
+      /**
+       * Package Id
+       * Format: uuid
+       */
+      package_id: string;
+      /** Previous */
+      previous?: string | null;
+      /**
+       * Channel
+       * @default portal
+       * @enum {string}
+       */
+      channel: "email" | "portal";
+      /**
+       * Confirm Destination
+       * @default false
+       */
+      confirm_destination: boolean;
+      /**
+       * Questions
+       * @default []
+       */
+      questions: components["schemas"]["Question"][];
+      /**
+       * Include Letter
+       * @default true
+       */
+      include_letter: boolean;
+      /**
+       * Require Letter
+       * @default false
+       */
+      require_letter: boolean;
+      /** Email Body */
+      email_body?: string | null;
+      /**
+       * Posting Only
+       * @default false
+       */
+      posting_only: boolean;
+    };
     /** Pause */
     Pause: {
       /** Paused */
@@ -1601,6 +1796,18 @@ export interface components {
       status: "user_provided" | "verified" | "inferred";
       /** Evidence */
       evidence?: string | null;
+    };
+    /** Question */
+    Question: {
+      /** Question */
+      question: string;
+      /**
+       * Required
+       * @default true
+       */
+      required: boolean;
+      /** Answer */
+      answer?: string | null;
     };
     /** Ready */
     Ready: {
@@ -1909,6 +2116,39 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** VaultEdit */
+    VaultEdit: {
+      /** Question */
+      question: string;
+      /** Value */
+      value: string;
+      /**
+       * Scope
+       * @default global
+       * @enum {string}
+       */
+      scope: "global" | "company" | "job";
+      /**
+       * Scope Value
+       * @default
+       */
+      scope_value: string;
+      /**
+       * Revision
+       * @default 0
+       */
+      revision: number;
+      /**
+       * Sensitive
+       * @default false
+       */
+      sensitive: boolean;
+      /**
+       * Days
+       * @default 90
+       */
+      days: number;
     };
     /** Version */
     Version: {
@@ -3943,6 +4183,297 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  vault_list_api_v1_handoff_vault_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          }[];
+        };
+      };
+    };
+  };
+  vault_save_api_v1_handoff_vault_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VaultEdit"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  vault_remove_api_v1_handoff_vault__aid__delete: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        aid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  packet_prepare_api_v1_handoff_packets_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PacketPreparation"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  historical_packet_api_v1_handoff_packets__aid__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        aid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  packet_decision_api_v1_handoff_packets__aid__post: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        aid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Decision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  view_api_v1_handoff_jobs__jid__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        jid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  handoff_material_api_v1_handoff_packets__aid__material_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        aid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  clarification_hooks_api_v1_handoff_clarifications_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          }[];
         };
       };
     };

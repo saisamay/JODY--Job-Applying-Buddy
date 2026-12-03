@@ -372,3 +372,84 @@ export const packagesApi = {
       t,
     ),
 };
+
+export type PacketInput = Schema["PacketPreparation"];
+export type VaultInput = Schema["VaultEdit"];
+export type PacketDecision = Schema["Decision"];
+export type VaultRecord = VaultInput & {
+  id: string;
+  withdrawn: boolean;
+  confirmed: string;
+  expires: string;
+  provenance: string;
+};
+export type PacketAnswer = {
+  question: string;
+  kind: string;
+  required: boolean;
+  value: string | null;
+  source: string | null;
+  references: string[];
+  revision?: number;
+};
+export type Packet = {
+  require_letter: boolean;
+  documents: Record<string, string>;
+  packet_id: string;
+  digest: string;
+  state: string;
+  revision: number;
+  package_id: string;
+  resume_version_id: string;
+  method: string;
+  channel: "email" | "portal";
+  posting_only: boolean;
+  destination: string;
+  destination_source: string;
+  answers: PacketAnswer[];
+  subject: string | null;
+  body: string | null;
+  cover_letter: string | null;
+  gaps: Record<string, string[]>;
+  ats: number;
+  target: number;
+  missing: string[];
+  approval_expires: string | null;
+  blocking_reason?: string;
+};
+export type PacketView = {
+  packet: Packet | null;
+  options: Record<string, [string, string, string]>;
+  history?: { action: string; at: string; reference?: string }[];
+};
+type Material = Pick<
+  Packet,
+  | "package_id"
+  | "destination"
+  | "channel"
+  | "answers"
+  | "body"
+  | "subject"
+  | "cover_letter"
+>;
+const handoffPath = "/api/v1/handoff";
+export const handoffApi = {
+  view: (t: string, j: string) =>
+    request<PacketView>(handoffPath + "/jobs/" + packageId(j), "GET", t),
+  prepare: (t: string, b: PacketInput, k: string) =>
+    request(handoffPath + "/packets", "POST", t, b, k),
+  decide: (t: string, id: string, b: PacketDecision, k: string) =>
+    request(handoffPath + "/packets/" + packageId(id), "POST", t, b, k),
+  vault: (t: string) =>
+    request<VaultRecord[]>(handoffPath + "/vault", "GET", t),
+  save: (t: string, b: VaultInput, k: string) =>
+    request(handoffPath + "/vault", "POST", t, b, k),
+  remove: (t: string, id: string, k: string) =>
+    request(handoffPath + "/vault/" + packageId(id), "DELETE", t, undefined, k),
+  material: (t: string, id: string) =>
+    request<Material>(
+      handoffPath + "/packets/" + packageId(id) + "/material",
+      "GET",
+      t,
+    ),
+};

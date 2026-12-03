@@ -56,6 +56,8 @@ def execute(
     action: str,
     inputs: Result,
     change: Callable[[Connection], Result],
+    *,
+    replayable: bool = True,
 ) -> Result:
     material = json.dumps([action, inputs], sort_keys=True, separators=(",", ":")).encode()
     fingerprint = hmac.new(request.app.state.secret_key, material, hashlib.sha256).hexdigest()
@@ -71,6 +73,10 @@ def execute(
             prior = conn.execute(select(commands).where(match)).mappings().one()
             if not hmac.compare_digest(prior["request_digest"], fingerprint):
                 raise HTTPException(409, "Idempotency key already used for another command.")
+            if not replayable:
+                raise HTTPException(
+                    409, "Authorization already consumed. Reload the recorded handoff."
+                )
             return dict(prior["response"])
         result = change(conn)
         conn.execute(update(commands).where(match).values(response=result))

@@ -6,7 +6,6 @@ from uuid import UUID
 
 from fastapi import HTTPException, Request
 from sqlalchemy import Connection, insert, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ..security import tenant
 from ..tables import applications, blocks, career_proposals, companies, jobs, resumes
@@ -273,7 +272,6 @@ def propose(
         .join(resumes, resumes.c.id == career_proposals.c.resume_version_id)
         .where(
             applications.c.job_id == job_id,
-            applications.c.method == method,
             career_proposals.c.revision == state["revision"],
             resumes.c.claim_manifest == manifest,
             resumes.c.latex_source == latex,
@@ -297,16 +295,20 @@ def propose(
         )
         .returning(resumes.c.id)
     )
-    conn.execute(
-        pg_insert(applications)
-        .values(user_id=owner, job_id=job_id, method=method)
-        .on_conflict_do_nothing()
-    )
+    # Career operations for this owner already hold the transaction lock. Keep
+    # one application intent even if the owner changes the preparation method.
     aid = conn.scalar(
-        select(applications.c.id).where(
-            applications.c.job_id == job_id, applications.c.method == method
-        )
+        select(applications.c.id)
+        .where(applications.c.job_id == job_id)
+        .order_by(applications.c.created_at, applications.c.id)
+        .limit(1)
     )
+    if aid is None:
+        aid = conn.scalar(
+            insert(applications)
+            .values(user_id=owner, job_id=job_id, method=method)
+            .returning(applications.c.id)
+        )
     pid = conn.scalar(
         insert(career_proposals)
         .values(

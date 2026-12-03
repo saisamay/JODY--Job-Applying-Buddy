@@ -452,3 +452,31 @@ gmail_evidence = entity(
     doc("facts"),
     UniqueConstraint("user_id", "message_id", "job_id"),
 )
+
+vault_answers = entity(
+    "vault_answers",
+    Column("lookup", String(64), nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("sealed", LargeBinary, nullable=False),
+    Column("withdrawn", Boolean, nullable=False),
+    UniqueConstraint("user_id", "lookup", "revision"),
+)
+packets = entity(
+    "application_packets",
+    Column("application_id", Uuid, nullable=False),
+    ref("application_id", "applications"),
+    Column("job_id", Uuid, nullable=False),
+    ref("job_id", "jobs"),
+    Column("artifact_id", Uuid, nullable=False),
+    ref("artifact_id", "generated_artifacts"),
+    Column("approval_id", Uuid),
+    ref("approval_id", "approval_requests"),
+    Column("revision", Integer, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("digest", String(64), nullable=False),
+    Column("sealed", LargeBinary, nullable=False),
+    UniqueConstraint("user_id", "job_id", "revision"),
+    CheckConstraint(
+        "state IN ('needs_clarification','prepared','awaiting_approval','approved','handoff_started','uncertain','submitted','failed','cancelled','rejected','superseded')"
+    ),
+)

@@ -176,3 +176,11 @@ Verified an offline synthetic workflow from job intake and trust review through 
 Local backend regression passed 118 tests with one optional skip. Python lint, formatting and typing, frontend lint, type checking, formatting and production build passed. Compiler and ATS tests use reviewed synthetic text. Gemini and Groq free-only generation and live private Git sync remain unverified. Hosted services remain at their previous checkpoint. Compiler operation and the seven scoring components are documented in ARCHITECTURE.md.
 
 Both local browser regressions passed against a disposable database. The workspace and public navigation were exercised at 360, 390, 768, 1024 and 1440 pixels.
+
+### Prompt 10 · Answer vault and approved manual handoff · 4 December 2026
+
+Manual email and portal packet preparation use the reviewed package and current tenant evidence. Packet edits revoke prior approval. Tests covered scoped answers, sensitive questions, fabricated narratives, superseded clarification hooks, concurrent creation, expired approvals, pause, single-use consumption and uncertain-outcome reconciliation. An owner-confirmed outcome is the only handoff transition that records an application as applied.
+
+Local regression passed 120 backend tests with one optional Ollama skip. Python lint, formatting and typing and frontend lint, formatting, typing and production build passed. Local migration 0009_handoff preserved row-content digests for 46 jobs, nine Gmail receipts and 46 evidence associations. A synthetic mobile workflow exercised the answer vault, resume and ATS review, missing-answer correction, approval, attachment download, validated portal redirect and outcome recovery after reload. The portal destination was never contacted. Hosted databases and deployments remain at their previous checkpoint.
+
+Both browser regression checks passed on a disposable stack. Workspace navigation and layout were exercised at 360, 390, 768, 1024 and 1440 pixels.
