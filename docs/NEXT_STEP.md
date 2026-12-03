@@ -1,6 +1,6 @@
 # Next authorized step
 
-Prompt 8 adds offline legitimacy assessment and audited owner review. Await the owner’s next numbered instruction. Keep optional public checks off unless separately configured and authorized. See [job trust operations](JOB_TRUST.md). Historical cleanup still requires a verified backup and owner-approved mapping.
+Prompt 8 is closed. Local owner-key rotation, session revocation and rejection of the old key were verified on 3 December 2026. Use the replacement local key for the next sign-in. Await the owner’s next numbered instruction. Keep optional public checks off unless separately configured and authorized. See [job trust operations](JOB_TRUST.md). Historical cleanup still requires a verified backup and owner-approved mapping.
 
 ## Shortest path to hosted beta and public release
 

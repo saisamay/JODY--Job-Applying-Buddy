@@ -162,3 +162,9 @@ From main 16877e3, canonical intake and the bounded worker now append tenant-sco
 Seventeen trust fixtures cover scoring, risk overrides, freshness, caching/rate limits, pause, tenant isolation, negative DNS/redirect checks and audited decisions. The full local regression found two issues (historical score display and a test assuming a global threshold of 80); the affected suites passed all 28 tests after correction. Both five-width browser workflow tests passed, including intake, eligibility, assessment and a persisted owner decision. The optional Ollama test is outside this deterministic flow. Operator policy and coverage limits are documented in JOB_TRUST.md.
 
 The IDE selection matched the local owner key. Rotation requires specific approval. Live owner sessions and the historical dataset were excluded from fixture testing. Public verification used mocked responses. No production release or external verification was undertaken.
+
+### Prompt 8 closure · 3 December 2026
+
+With explicit owner approval, rotated the local owner key and revoked three owner sessions. The restarted loopback stack rejected the old key (401), accepted the replacement (200) and rejected the verification session after logout (401). Zero owner sessions remained at verification. All other .env entries, including the encryption key, were byte-identical. Both local services passed readiness checks. Before/after content digests matched for 46 jobs, nine Gmail receipts and 46 evidence rows.
+
+Implementation commit 7a056c77ebd9f1a7b7128bf4f9c0ff940cc3d832 passed [remote CI](https://github.com/saisamay/JODY--Job-Applying-Buddy/actions/runs/46040352962): 114 backend tests passed, one optional test skipped, browser and Docker checks passed. Public verification remains opt-in and fixture-tested. Prompt 8 is closed.
