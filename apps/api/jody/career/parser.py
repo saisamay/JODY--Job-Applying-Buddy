@@ -61,6 +61,12 @@ def extract(kind: str, data: bytes) -> str:
         parser.feed(text)
         return "\n".join([parser.description or "", "".join(parser.text)])
     if kind == "tex":
+        if re.search(
+            r"\\(?:input|include|write\d*|openin|openout|read|catcode|csname|directlua|special)\b",
+            text,
+            re.I,
+        ):
+            raise ValueError
         text = re.sub(r"(?m)(?<!\\)%.*$", "", text)
         text = re.sub(r"\\(?:sub)*section\*?\{([^{}]*)\}", r"\n\1\n", text)
         text = re.sub(r"\\(?:item|resumeItem)\b", "\n", text)

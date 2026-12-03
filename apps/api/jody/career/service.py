@@ -96,7 +96,15 @@ def latex_text(value: str) -> str:
     return "".join(escaped.get(c, c) for c in value)
 
 
-def propose(request: Request, conn: Connection, owner: UUID, job_id: UUID, method: Method) -> Json:
+def propose(
+    request: Request,
+    conn: Connection,
+    owner: UUID,
+    job_id: UUID,
+    method: Method,
+    *,
+    local_match: Json | None = None,
+) -> Json:
     lock(conn, owner)
     vacancy = (
         conn.execute(
@@ -150,7 +158,11 @@ def propose(request: Request, conn: Connection, owner: UUID, job_id: UUID, metho
         raise HTTPException(
             409, "Independent trust evidence and review are required before preparation."
         )
-    match = comparison(request, conn, owner, job_id, cached_only=True)
+    from ..eligibility import strong_keys
+
+    if not strong_keys(vacancy["canonical"]):
+        raise HTTPException(409, "Confirm an unambiguous vacancy posting before preparation.")
+    match = local_match or comparison(request, conn, owner, job_id, cached_only=True)
     # The existing qualification comparison can resolve a skills-only review with verified matches.
     if screening.decision != "eligible" and not (
         screening.decision == "needs_review"

@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select, text
 
 from ..security import seal, unseal
+from ..tables import audits, profiles
 from ..tables import career_sources as sources
 from ..tables import career_versions as versions
 
@@ -184,6 +185,35 @@ def knowledge(conn: Connection, owner: UUID, key: bytes, revision: int | None = 
             facts[f["id"]] = {**f, "reference": doc["reference"], "state": state}
             if state != "rejected":
                 groups.setdefault(f["key"], []).append(f)
+    if revision is None:
+        withdrawn = {
+            str(i)
+            for i in conn.scalars(
+                select(audits.c.resource_id).where(audits.c.action == "career.source.withdrawn")
+            )
+        }
+        profile_revision = conn.scalar(select(profiles.c.candidate_revision))
+        latest: dict[str, str] = {}
+        for doc in docs:
+            ref = doc["reference"]
+            if (
+                ref.startswith("candidate-profile:")
+                and ref != f"candidate-profile:{profile_revision}"
+            ):
+                withdrawn.add(doc["id"])
+            if doc["kind"] in {"github", "tex"} and re.match(
+                r"https://github\.com/.+?/(?:blob|tree)/[a-fA-F0-9]{40}(?:/|$)", ref
+            ):
+                path = re.sub(r"/(blob|tree)/[a-fA-F0-9]{40}", r"/\1", ref, count=1)
+                if path in latest:
+                    withdrawn.add(latest[path])
+                latest[path] = doc["id"]
+        if withdrawn:
+            docs = [doc for doc in docs if doc["id"] not in withdrawn]
+            facts = {i: f for i, f in facts.items() if f["source_id"] not in withdrawn}
+            groups = {
+                k: [f for f in g if f["source_id"] not in withdrawn] for k, g in groups.items()
+            }
     conflicts = [
         [f["id"] for f in group]
         for group in groups.values()

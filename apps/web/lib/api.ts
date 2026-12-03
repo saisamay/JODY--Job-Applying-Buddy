@@ -43,7 +43,9 @@ async function fetchApi(
       signal: AbortSignal.timeout(
         process.env.VERCEL
           ? 90_000
-          : path.endsWith("/compare") || path.startsWith("/api/v1/gmail/")
+          : path.endsWith("/packages") ||
+              path.endsWith("/compare") ||
+              path.startsWith("/api/v1/gmail/")
             ? 600_000
             : 10_000,
       ),
@@ -303,4 +305,70 @@ export const gmailApi = {
     request("/api/v1/gmail/policy", "PUT", t, body),
   action: (t: string, action: "sync" | "disconnect") =>
     request<Schema["GmailStatus"]>("/api/v1/gmail/" + action, "POST", t),
+};
+
+export type ResumePackage = {
+  id: string;
+  job_id: string;
+  revision: number;
+  baseline: { label: string };
+  status: string;
+  claims: {
+    id: string;
+    quote: string;
+    source_id: string;
+    line: number;
+    reference: string;
+  }[];
+  changes: { text: string; before: number | null; after: number | null }[];
+  missing: Record<string, string[]>;
+  letter: string | null;
+  ats: {
+    score: number;
+    target: number;
+    components: {
+      label: string;
+      percent: number | null;
+      weight: number;
+      explanation: string;
+    }[];
+  };
+  history: { attempt: number; score: number }[];
+};
+function packageId(id: string) {
+  if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))
+    throw new ApiError(422, "Invalid record identifier.");
+  return id;
+}
+export const packagesApi = {
+  versions: (t: string, j: string) =>
+    request<string[]>(`/api/v1/career/jobs/${packageId(j)}/packages`, "GET", t),
+  prepare: (t: string, j: string, letter: boolean, key: string) =>
+    request<{ id: string }>(
+      `/api/v1/career/jobs/${packageId(j)}/packages`,
+      "POST",
+      t,
+      { cover_letter: letter },
+      key,
+    ),
+  read: (t: string, id: string) =>
+    request<ResumePackage>(
+      `/api/v1/career/packages/${packageId(id)}`,
+      "GET",
+      t,
+    ),
+  review: (t: string, id: string, key: string) =>
+    request(
+      `/api/v1/career/packages/${packageId(id)}/review`,
+      "POST",
+      t,
+      undefined,
+      key,
+    ),
+  file: (t: string, id: string, kind: "pdf" | "tex") =>
+    fetchApi(
+      `/api/v1/career/packages/${packageId(id)}/files/${kind}`,
+      "GET",
+      t,
+    ),
 };

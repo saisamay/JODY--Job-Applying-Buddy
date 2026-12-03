@@ -259,6 +259,9 @@ resumes = entity(
 )
 artifacts = entity(
     "generated_artifacts",
+    Column("sealed_package", LargeBinary),
+    Column("input_digest", String(64)),
+    UniqueConstraint("user_id", "input_digest"),
     Column("resume_version_id", Uuid),
     ref("resume_version_id", "resume_versions"),
     Column("job_id", Uuid, nullable=False),

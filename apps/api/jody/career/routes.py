@@ -269,3 +269,101 @@ def usage(request: Request, owner: Owner) -> Json:
             "daily_call_limit": int(os.getenv("JODY_AI_DAILY_CALLS", "100")),
             "spending_limit_microusd": 0,
         }
+
+
+class PackageOptions(Model):
+    cover_letter: bool = False
+
+
+@career.post("/jobs/{job_id}/packages")
+def prepare_package(
+    job_id: UUID, body: PackageOptions, request: Request, owner: Owner, key: Key
+) -> Json:
+    from .packages import prepare
+
+    return execute(
+        request,
+        owner,
+        key,
+        "package.prepare",
+        {"job": str(job_id), **body.model_dump()},
+        lambda c: prepare(request, c, owner, job_id, body.cover_letter),
+    )
+
+
+@career.get("/jobs/{job_id}/packages")
+def package_versions(job_id: UUID, request: Request, owner: Owner) -> list[str]:
+    from ..tables import artifacts
+
+    with tenant(request.app.state.db, owner) as c:
+        return [
+            str(i)
+            for i in c.scalars(
+                select(artifacts.c.id)
+                .where(artifacts.c.job_id == job_id, artifacts.c.kind == "resume_package")
+                .order_by(artifacts.c.created_at.desc())
+            )
+        ]
+
+
+@career.get("/packages/{aid}")
+def package_view(aid: UUID, request: Request, owner: Owner) -> Json:
+    from .packages import read
+
+    with tenant(request.app.state.db, owner) as c:
+        p = read(c, owner, request.app.state.secret_key, aid)
+        return {k: v for k, v in p.items() if k not in {"tex", "pdf"}}
+
+
+@career.get("/packages/{aid}/files/{kind}")
+def package_file(
+    aid: UUID, kind: Literal["pdf", "tex"], request: Request, owner: Owner
+) -> Response:
+    from .packages import read
+
+    with tenant(request.app.state.db, owner) as c:
+        p = read(c, owner, request.app.state.secret_key, aid)
+        return Response(
+            base64.b64decode(p["pdf"]) if kind == "pdf" else p["tex"],
+            media_type="application/pdf" if kind == "pdf" else "text/plain",
+            headers={
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Disposition": f'attachment; filename="resume.{kind}"',
+            },
+        )
+
+
+@career.post("/packages/{aid}/review")
+def review_package(aid: UUID, request: Request, owner: Owner, key: Key) -> Json:
+    from .packages import approve
+
+    return execute(
+        request,
+        owner,
+        key,
+        "package.review",
+        {"package": str(aid)},
+        lambda c: approve(c, owner, request.app.state.secret_key, aid),
+    )
+
+
+@career.post("/sources/{source_id}/withdraw")
+def withdraw_source(source_id: UUID, request: Request, owner: Owner, key: Key) -> Json:
+    from ..security import audit
+    from ..tables import audits
+    from .knowledge import lock
+
+    def change(c: Connection) -> Json:
+        lock(c, owner)
+        if not c.scalar(select(career_sources.c.id).where(career_sources.c.id == source_id)):
+            raise HTTPException(404, "Source not found.")
+        if not c.scalar(
+            select(audits.c.id)
+            .where(audits.c.action == "career.source.withdrawn", audits.c.resource_id == source_id)
+            .limit(1)
+        ):
+            audit(c, owner, "career.source.withdrawn", source_id)
+        return {"source_id": str(source_id)}
+
+    return execute(request, owner, key, "career.withdraw", {"source": str(source_id)}, change)

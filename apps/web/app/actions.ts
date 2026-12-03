@@ -8,6 +8,7 @@ import {
   api,
   candidateApi,
   workspaceApi,
+  packagesApi,
   gmailApi,
   policyApi,
   type Comparison,
@@ -347,5 +348,27 @@ export async function reviewTrust(
     return "Trust assessment updated.";
   } catch (e) {
     return message(e);
+  }
+}
+
+export async function resumePackages(
+  job: string,
+  action: "list" | "prepare" | "read" | "review",
+  id: string,
+  letter: boolean,
+) {
+  try {
+    const t = await ownerToken();
+    if (action === "prepare")
+      id = (await packagesApi.prepare(t, job, letter, randomUUID())).id;
+    if (action === "review") await packagesApi.review(t, id, randomUUID());
+    const ids = await packagesApi.versions(t, job);
+    const selected = ids.includes(id) ? id : ids[0];
+    return {
+      ids,
+      report: selected ? await packagesApi.read(t, selected) : null,
+    };
+  } catch (e) {
+    return { error: message(e) };
   }
 }

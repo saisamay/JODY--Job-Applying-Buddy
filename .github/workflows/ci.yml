@@ -32,6 +32,10 @@ jobs:
         run: |
           python infra/init-env.py
           docker compose --env-file .env -f infra/compose.yaml up -d --wait
+      - name: Build isolated resume compiler
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          ./infra/compiler/build.sh
       - name: Check Python and run integration tests
         run: |
           if ! test -x /usr/lib/postgresql/16/bin/pg_restore; then

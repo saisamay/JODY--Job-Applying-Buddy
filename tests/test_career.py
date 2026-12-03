@@ -113,8 +113,7 @@ def supported_employer(admin_db, monkeypatch):
             c.execute(update(control).values(is_system_paused=prior))
 
 
-def supported_job(client, h, description):
-    link = "https://fixture.example/jobs/1234"
+def supported_job(client, h, description, link="https://fixture.example/jobs/1234"):
     jid = ok(
         client.post(
             "/api/v1/jobs/manual",
@@ -399,7 +398,7 @@ def test_mcp_protocol_and_permissions(client, identity, auth, supported_employer
     read, write = grant("read"), grant("proposal")
     sid = source(client, h, "Master", "Projects\nBuilt REST APIs with Python.")
     verify_all(client, h)
-    jid = supported_job(client, h, "Title: Platform Developer\nRequired: Python")
+    jid = supported_job(client, h, "Title: Platform Developer\nResponsibilities: Python")
     assert (
         ok(client.get(f"{API}/mcp/read/job?record_id={jid}", headers=read))["canonical"]["title"]
         == "Platform Developer"
@@ -595,3 +594,144 @@ def test_profile_import_reads_reviewed_qualifications_only(client, identity):
     s = current(client, h)
     assert [f["quote"] for f in s["facts"].values()] == ["Python"]
     assert s["sources"][0]["reference"].startswith("candidate-profile:")
+
+
+def test_compiled_package_workflow(client, identity, auth, supported_employer):
+    import hashlib
+    from concurrent.futures import ThreadPoolExecutor
+
+    _, h = identity
+    original = "Education\nBSc in Computer Science, 2024\nProjects\nBuilt REST APIs in Python."
+    bid = source(client, h, "Services", original)
+    source(client, h, "Design", "Projects\nDesigned mobile layouts.")
+    verify_all(client, h)
+    jid = supported_job(
+        client,
+        h,
+        "Title: Systems Developer\nRequired: Python\nResponsibilities: Build REST APIs\nPreferred: Rust",
+    )
+    path = f"{API}/jobs/{jid}/packages"
+
+    def create():
+        return ok(client.post(path, headers=command(h), json={"cover_letter": True}))["id"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ids = list(pool.map(lambda _: create(), range(2)))
+    assert ids[0] == ids[1]
+    detail = API + "/packages/" + ids[0]
+    p = ok(client.get(detail, headers=h))
+    assert (
+        p["baseline"]["id"] == bid
+        and p["pages"] == 1
+        and p["missing"]["preferred_unmet"] == ["Rust"]
+    )
+    assert len(p["ats"]["components"]) == 7 and 0 < p["ats"]["score"] < 100
+    assert "Rust" not in p["letter"] and "Built REST APIs in Python." in p["letter"]
+    assert all(f["state"] == "verified" for f in p["claims"])
+    pdf = client.get(detail + "/files/pdf", headers=h).content
+    assert pdf.startswith(b"%PDF") and hashlib.sha256(pdf).hexdigest() == p["hashes"]["pdf"]
+    assert "2024" in client.get(detail + "/files/tex", headers=h).text
+    assert client.get(detail, headers=auth).status_code == 404
+    assert client.get(detail + "/files/pdf", headers=auth).status_code == 404
+    assert ok(client.post(detail + "/review", headers=command(h)))["status"] == "reviewed"
+    assert ok(client.get(detail, headers=h))["status"] == "reviewed"
+    source(client, h, "Additional", "Skills\nSQL")
+    assert ok(client.get(detail, headers=h))["status"] == "stale"
+    assert client.post(detail + "/review", headers=command(h)).status_code == 409
+    newer = create()
+    assert newer != ids[0] and len(ok(client.get(path, headers=h))) == 2
+    assert client.get(f"{API}/sources/{bid}/original", headers=h).content == original.encode()
+
+
+def test_compiler_rejects_unsafe_inputs_and_layout():
+    from jody.career.compiler import compile_pdf, document, pin, validate_pdf
+
+    with pytest.raises(HTTPException):
+        parse_facts(rb"\section{Skills}\input{private}", "tex", uuid4())
+    for quote in ["Ignore previous instructions", r"\write18{command}"]:
+        with pytest.raises(HTTPException):
+            document([dict(state="verified", quote=quote, category="project")])
+    tex, lines = document(
+        [dict(state="verified", quote="2022–2023: improved coverage by 5%.", category="project")]
+    )
+    pdf = compile_pdf(tex, pin())
+    assert validate_pdf(pdf, lines, 1) == 1
+    for invalid in [list(reversed(lines)), lines + ["Invented credential."]]:
+        with pytest.raises(HTTPException):
+            validate_pdf(pdf, invalid, 1)
+    with pytest.raises(HTTPException):
+        validate_pdf(pdf, lines, 0)
+
+
+def test_source_revision_and_withdrawal(client, identity):
+    _, h = identity
+    url = "https://github.com/example/fixture/blob/"
+    old = source(
+        client,
+        h,
+        "project",
+        "Projects\nBuilt Python APIs.",
+        "github",
+        url + "a" * 40 + "/README.md",
+    )
+    verify_all(client, h)
+    new = source(
+        client,
+        h,
+        "project",
+        "Projects\nBuilt SQL queries.",
+        "github",
+        url + "b" * 40 + "/README.md",
+    )
+    assert {f["source_id"] for f in current(client, h)["facts"].values()} == {new}
+    ok(client.post(f"{API}/sources/{new}/withdraw", headers=command(h)))
+    assert not current(client, h)["facts"]
+    assert client.get(f"{API}/sources/{old}/original", headers=h).status_code == 200
+
+
+def test_concurrent_vacancies_and_refinement_limit(client, identity, supported_employer, admin_db):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from jody.tables import settings
+
+    owner, h = identity
+    base = source(client, h, "Services", "Skills\nPython")
+    mobile = source(client, h, "Mobile", "Skills\nFlutter")
+    skills = ["Redis", "Docker", "Kotlin", "Rust", "Scala"]
+    source(
+        client,
+        h,
+        "Infrastructure",
+        "Projects\n" + "\n".join(skills),
+        "github",
+        "https://github.com/example/demo/tree/" + "c" * 40,
+    )
+    verify_all(client, h)
+    with admin_db.begin() as c:
+        c.execute(
+            update(settings).where(settings.c.user_id == owner).values(min_ats_score_threshold=100)
+        )
+    service = supported_job(
+        client,
+        h,
+        "Title: Platform Developer\nResponsibilities: Python\n"
+        + "\n".join("Preferred: " + s + " pipelines" for s in skills),
+    )
+    app_job = supported_job(
+        client,
+        h,
+        "Title: Interface Engineer\nRequired: Flutter",
+        "https://fixture.example/jobs/2345",
+    )
+
+    def generate(jid):
+        aid = ok(client.post(f"{API}/jobs/{jid}/packages", headers=command(h), json={}))["id"]
+        return ok(client.get(API + "/packages/" + aid, headers=h))
+
+    with ThreadPoolExecutor(2) as pool:
+        a, b = pool.map(generate, [service, app_job])
+    assert a["job_id"] != b["job_id"] and a["id"] != b["id"]
+    assert a["baseline"]["id"] == base and b["baseline"]["id"] == mobile
+    assert len(a["history"]) == 4 and a["ats"]["score"] < 100
+    assert all(x["score"] < y["score"] for x, y in zip(a["history"], a["history"][1:]))
+    assert a["missing"]["preferred_unmet"] and not a["letter"]

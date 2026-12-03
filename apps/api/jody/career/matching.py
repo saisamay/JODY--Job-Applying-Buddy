@@ -2,11 +2,11 @@
 
 import math
 import re
-from typing import Any
+from typing import Any, Protocol
 
 from fastapi import HTTPException
 
-from .inference import FACETS, Inference, terms
+from .inference import FACETS, terms
 from .knowledge import Json
 
 OPTIONAL = re.compile(
@@ -40,6 +40,10 @@ HEAD = {
 NOISE = set(
     "hands hands-on practical demonstrated engineer engineering minimum least plus nice mandatory candidate candidates qualifications qualification seeking role excellent including knowledge expertise relevant equivalent".split()
 )
+
+
+class Invoker(Protocol):
+    def invoke(self, op: str, data: Json) -> Any: ...
 
 
 def job_clauses(description: str, role: str | None) -> tuple[str | None, list[Json]]:
@@ -119,7 +123,7 @@ def job_clauses(description: str, role: str | None) -> tuple[str | None, list[Js
     return role, clauses
 
 
-def analyze(ai: Inference, description: str, role: str | None) -> Json:
+def analyze(ai: Invoker, description: str, role: str | None) -> Json:
     title, clauses = job_clauses(description, role)
     if clauses:
         result = ai.invoke("classify", {"clauses": [c["text"] for c in clauses]})
@@ -167,7 +171,7 @@ def anchors(value: str) -> set[str]:
 
 
 def compare_one(
-    ai: Inference, clause: Json, evidence: list[Json], vectors: list[list[float]]
+    ai: Invoker, clause: Json, evidence: list[Json], vectors: list[list[float]]
 ) -> tuple[str, Json | None]:
     if not evidence:
         return "missing", None
@@ -257,7 +261,7 @@ def compare_one(
     return ("transferable", related) if related else ("missing", None)
 
 
-def assess(ai: Inference, job: Json, facts: list[Json]) -> Json:
+def assess(ai: Invoker, job: Json, facts: list[Json]) -> Json:
     vectors = [ai.invoke("embed", {"text": f["quote"]}) for f in facts]
     buckets: dict[str, list[Any]] = {
         k: []

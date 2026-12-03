@@ -431,9 +431,10 @@ export function Analysis({ jobs }: { jobs: WorkspaceJob[] }) {
             <p className="empty">
               No PDF evaluation is available for this role.
             </p>
-            <button disabled className="secondary">
-              PDF scoring unavailable
-            </button>
+            <p>
+              Open Application package in Resume manager to prepare and evaluate
+              a PDF.
+            </p>
             <details className="sample-note">
               <summary>
                 Preview evaluation <span className="demo-tag">Fixture</span>

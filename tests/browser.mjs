@@ -275,9 +275,12 @@ test(
         page.getByText(/Internal qualification estimate/),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "PDF scoring unavailable" }),
-      ).toBeDisabled();
+        page.getByText(/Open Application package in Resume manager/),
+      ).toBeVisible();
       await selectView(page, "Resume manager");
+      await expect(
+        page.getByRole("heading", { name: "Application package" }),
+      ).toBeVisible();
       const name = "Browser fixture " + Date.now();
       const bytes = fixturePdf();
       await page.getByLabel("Resume label").fill(name);

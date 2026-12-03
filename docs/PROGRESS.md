@@ -168,3 +168,11 @@ The IDE selection matched the local owner key. Rotation requires specific approv
 With explicit owner approval, rotated the local owner key and revoked three owner sessions. The restarted loopback stack rejected the old key (401), accepted the replacement (200) and rejected the verification session after logout (401). Zero owner sessions remained at verification. All other .env entries, including the encryption key, were byte-identical. Both local services passed readiness checks. Before/after content digests matched for 46 jobs, nine Gmail receipts and 46 evidence rows.
 
 Implementation commit 7a056c77ebd9f1a7b7128bf4f9c0ff940cc3d832 passed [remote CI](https://github.com/saisamay/JODY--Job-Applying-Buddy/actions/runs/46040352962): 114 backend tests passed, one optional test skipped, browser and Docker checks passed. Public verification remains opt-in and fixture-tested. Prompt 8 is closed.
+
+### Prompt 9 · Versioned resume packages · 3 December 2026
+
+Verified an offline synthetic workflow from job intake and trust review through resume selection, PDF compilation, scoring and owner review. Concurrent vacancies selected distinct baselines. Replays returned the same artifact. Evidence changes invalidated review. Foreign-owner downloads failed. A below-target fixture stopped after three improving refinements with unresolved qualifications still visible. The local migration retained row-content digests for 46 jobs, nine Gmail receipts and 46 evidence associations.
+
+Local backend regression passed 118 tests with one optional skip. Python lint, formatting and typing, frontend lint, type checking, formatting and production build passed. Compiler and ATS tests use reviewed synthetic text. Gemini and Groq free-only generation and live private Git sync remain unverified. Hosted services remain at their previous checkpoint. Compiler operation and the seven scoring components are documented in ARCHITECTURE.md.
+
+Both local browser regressions passed against a disposable database. The workspace and public navigation were exercised at 360, 390, 768, 1024 and 1440 pixels.

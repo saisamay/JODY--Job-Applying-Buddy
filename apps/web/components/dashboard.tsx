@@ -1,4 +1,5 @@
 "use client";
+import { ResumePackages } from "./resume-packages";
 import { gmailSource } from "../lib/gmail-display";
 import {
   JobScreening,
@@ -604,6 +605,9 @@ export function Dashboard({
                 <IntakeForm />
               </section>
             </div>
+          )}
+          {["discovery", "resumes", "applications"].includes(id) && (
+            <ResumePackages jobs={data.jobs} paused={paused} />
           )}
           {id === "applications" && <Board data={data.applications} />}
           {id === "approvals" && (
