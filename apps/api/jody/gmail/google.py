@@ -10,10 +10,15 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
 
+from ..config import web_origin
 from ..integration_setup import READ_SCOPE as READ_SCOPE
 from ..provider_check import NoRedirect
 
-CALLBACK = "http://127.0.0.1:3000/gmail/callback"
+
+def callback_url() -> str:
+    return web_origin() + "/gmail/callback"
+
+
 AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 BASE = "https://gmail.googleapis.com/gmail/v1/users/me/"
@@ -46,7 +51,7 @@ def authorize(state: str, verifier: str, scope: str = READ_SCOPE) -> str:
         + urlencode(
             dict(
                 client_id=os.environ["JODY_GOOGLE_CLIENT_ID"],
-                redirect_uri=CALLBACK,
+                redirect_uri=callback_url(),
                 response_type="code",
                 access_type="offline",
                 prompt="consent",

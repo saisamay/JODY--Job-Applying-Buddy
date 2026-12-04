@@ -1224,6 +1224,91 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/google/start": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Begin */
+    post: operations["begin_auth_google_start_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/auth/google/callback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Finish */
+    post: operations["finish_auth_google_callback_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/session/renew": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Renew */
+    post: operations["renew_api_v1_session_renew_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/session/devices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Devices */
+    get: operations["devices_api_v1_session_devices_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/session/devices/{device}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Revoke */
+    delete: operations["revoke_api_v1_session_devices__device__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/handoff/vault": {
     parameters: {
       query?: never;
@@ -1478,16 +1563,6 @@ export interface components {
       reason: string;
       /** Enabled */
       enabled: boolean;
-    };
-    /** Callback */
-    Callback: {
-      /** State */
-      state: string;
-      /**
-       * Code
-       * @default
-       */
-      code: string;
     };
     /** Candidate */
     Candidate: {
@@ -1793,6 +1868,16 @@ export interface components {
       };
       /** Enabled */
       enabled: boolean;
+      /**
+       * Hosted Discovery
+       * @default false
+       */
+      hosted_discovery: boolean;
+      /**
+       * Read Paused
+       * @default true
+       */
+      read_paused: boolean;
       /** Account */
       account?: string | null;
       /**
@@ -2618,6 +2703,25 @@ export interface components {
       /** Ats Target */
       ats_target: number;
     };
+    /** Callback */
+    jody__gmail__service__Callback: {
+      /** State */
+      state: string;
+      /**
+       * Code
+       * @default
+       */
+      code: string;
+    };
+    /** Callback */
+    jody__oidc__Callback: {
+      /** State */
+      state: string;
+      /** Code */
+      code: string;
+      /** Ceremony */
+      ceremony: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -2967,7 +3071,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["Callback"];
+        "application/json": components["schemas"]["jody__gmail__service__Callback"];
       };
     };
     responses: {
@@ -5274,6 +5378,132 @@ export interface operations {
             [key: string]: unknown;
           };
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  begin_auth_google_start_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: string;
+          };
+        };
+      };
+    };
+  };
+  finish_auth_google_callback_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["jody__oidc__Callback"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SessionToken"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  renew_api_v1_session_renew_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SessionToken"];
+        };
+      };
+    };
+  };
+  devices_api_v1_session_devices_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: string;
+          }[];
+        };
+      };
+    };
+  };
+  revoke_api_v1_session_devices__device__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

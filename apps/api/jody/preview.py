@@ -7,16 +7,39 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 
-from .config import database_url, runtime_url
+from .config import database_url, google_login, runtime_url
 from .provision import provision
 from .security import encryption_key
 
 
 def main() -> None:
     os.environ["JODY_PRIVATE_PREVIEW"] = "1"
+    if os.getenv("RENDER") == "true":
+        # Hosted boot is runtime-only. Migrations run in a separately approved release step.
+        if not os.getenv("JODY_RUNTIME_DATABASE_URL") or not os.getenv("REDIS_URL"):
+            raise RuntimeError("Configure the restricted runtime database URL and queue.")
+        for name in ("DATABASE_URL", "POSTGRES_PASSWORD", "JODY_DB_APP_PASSWORD", "JODY_OWNER_KEY"):
+            os.environ.pop(name, None)
+        encryption_key()
+        os.execv(
+            sys.executable,
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "jody.main:app",
+                "--host",
+                "0.0.0.0",
+                "--port",
+                os.getenv("PORT", "10000"),
+                "--no-access-log",
+            ],
+        )
     if not all(os.environ.get(k) for k in ("DATABASE_URL", "JODY_DB_APP_PASSWORD", "REDIS_URL")):
         raise RuntimeError("Configure the preview database, runtime password and queue.")
-    if os.getenv("JODY_RUNTIME_DATABASE_URL") or len(os.getenv("JODY_OWNER_KEY", "")) < 32:
+    if os.getenv("JODY_RUNTIME_DATABASE_URL") or (
+        not google_login() and len(os.getenv("JODY_OWNER_KEY", "")) < 32
+    ):
         raise RuntimeError("Use the preview role provisioner and a generated owner key.")
     encryption_key()
     admin = create_engine(database_url(), connect_args={"connect_timeout": 10})

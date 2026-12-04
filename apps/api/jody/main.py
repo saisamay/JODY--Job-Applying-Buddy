@@ -18,7 +18,7 @@ from .candidate import candidate
 from .candidate_resumes import resumes_api
 from .career.access import bridge
 from .career.routes import career
-from .config import redis_url
+from .config import google_login, redis_url
 from .contact_assist import router as channels
 from .contracts import Error, Live, Ready
 from .controls import controls
@@ -26,6 +26,7 @@ from .gmail.recruitment import router as recruitment
 from .gmail.worker import router as gmail
 from .handoff import router as handoff
 from .integration_setup import callback_contract
+from .oidc import identity_api
 from .routes import router
 from .security import encryption_key, runtime_engine
 from .workspace import workspace
@@ -39,7 +40,7 @@ log.propagate = False
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     key = os.environ.get("JODY_OWNER_KEY", "")
-    if len(key) < 32:
+    if not google_login() and len(key) < 32:
         raise RuntimeError("Set JODY_OWNER_KEY to a generated key of at least 32 characters.")
     app.state.owner_key = key
     app.state.secret_key = encryption_key()
@@ -64,6 +65,7 @@ app.include_router(career)
 app.include_router(bridge)
 app.include_router(workspace)
 app.include_router(channels)
+app.include_router(identity_api)
 app.include_router(handoff)
 
 
@@ -124,7 +126,7 @@ def ready(request: Request, response: Response) -> Ready:
                 conn.scalar(
                     text("""
                 SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'vector')
-                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0011_channels')
+                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0012_identity')
             """)
                 )
             )

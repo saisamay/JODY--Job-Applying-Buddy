@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, Connection, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from .config import private_preview
+from .config import beta_capability, private_preview
 from .eligibility import Facts, Screening, assess, normalize, strong_keys
 from .security import audit, digest, unseal
 from .tables import blocks, companies, events, jobs, observations, profiles, sources, trust
@@ -24,6 +24,12 @@ def lock(c: Connection, owner: UUID) -> None:
 
 def dispatch(c: Connection) -> bool:
     return not private_preview() and bool(c.scalar(text("SELECT jody_dispatch_open()")))
+
+
+def offline_screening(c: Connection, owner: UUID) -> bool:
+    return beta_capability(owner, "SCREENING") and bool(
+        c.scalar(text("SELECT jody_dispatch_open()"))
+    )
 
 
 def evaluate(c: Connection, owner: UUID, key: bytes, f: Facts) -> Screening:
@@ -176,7 +182,7 @@ def batch(
     c: Connection, owner: UUID, key: bytes, limit: int = 25, job_id: UUID | None = None
 ) -> int:
     lock(c, owner)
-    if not dispatch(c):
+    if not dispatch(c) and not offline_screening(c, owner):
         return 0
     q = select(jobs.c.id, jobs.c.canonical).where(jobs.c.canonical.is_not(None))
     if job_id:

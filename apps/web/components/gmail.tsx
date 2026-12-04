@@ -34,7 +34,9 @@ export function Gmail({
               key={cap}
               name="action"
               value={cap}
-              disabled={pending || paused || !data.account}
+              disabled={
+                pending || paused || !data.account || data.hosted_discovery
+              }
             >
               Authorize {cap}
             </button>

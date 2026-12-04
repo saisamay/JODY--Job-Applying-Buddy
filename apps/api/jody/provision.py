@@ -26,10 +26,16 @@ def provision() -> None:
         elif any(current):
             raise ValueError("Application role must be unprivileged.")
         # Restoring with --no-acl otherwise reinstates default PUBLIC EXECUTE.
-        for signature in ["jody_session_owner(text)", "jody_dispatch_open()"]:
+        for signature in [
+            "jody_session_owner(text)",
+            "jody_dispatch_open()",
+            "jody_login_target(text,text)",
+        ]:
             db.execute(sql.SQL("REVOKE ALL ON FUNCTION public." + signature + " FROM PUBLIC"))
         for grant in [
             "USAGE ON SCHEMA public",
+            "EXECUTE ON FUNCTION jody_login_target(text,text)",
+            "SELECT, UPDATE(subject) ON login_identities",
             "UPDATE (telegram_config,telegram_chat_id) ON candidate_profiles",
             "INSERT, UPDATE(status) ON recruiter_outreach",
             "SELECT, INSERT, UPDATE(is_read) ON mail_activity",

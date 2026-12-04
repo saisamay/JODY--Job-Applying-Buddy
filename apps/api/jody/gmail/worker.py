@@ -13,6 +13,7 @@ from sqlalchemy import Connection, Engine, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ..career.knowledge import unpack
+from ..config import private_preview
 from ..job_pipeline import ingest
 from ..routes import Owner
 from ..security import digest, tenant
@@ -213,7 +214,7 @@ def step(
     run_id: UUID | None = None,
 ) -> bool:
     with tenant(db, owner) as c:
-        gate(c)
+        gate(c, owner)
         lock(c, owner)
         if not c.scalar(select(users.c.is_active)):
             return False
@@ -230,6 +231,8 @@ def step(
         if not run or (run_id is not None and run_id != run["id"]) or not row["grant"]:
             return False
         policy = Policy.model_validate(row["policy"])
+        if private_preview():
+            policy = policy.model_copy(update={"limit": min(2, policy.limit), "providers": []})
         p = dict(run["progress"])
         n = dict(run["counts"]) or dict.fromkeys(
             (

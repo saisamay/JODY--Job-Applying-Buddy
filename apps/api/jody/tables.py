@@ -179,10 +179,20 @@ control = Table(
     Column("is_system_paused", Boolean, nullable=False, server_default=text("true")),
     CheckConstraint("singleton"),
 )
+identities = Table(
+    "login_identities",
+    metadata,
+    user_id(primary=True),
+    Column("invite_email", Text, nullable=False, unique=True),
+    Column("invite_until", DateTime(timezone=True), nullable=False),
+    Column("subject", Text, unique=True),
+)
 sessions = Table(
     "sessions",
     metadata,
     Column("digest", String(64), primary_key=True),
+    Column("device_id", Uuid, nullable=False, unique=True, server_default=func.gen_random_uuid()),
+    Column("renew_until", DateTime(timezone=True)),
     user_id(),
     Column("expires_at", DateTime(timezone=True), nullable=False),
 )

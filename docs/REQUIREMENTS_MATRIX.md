@@ -173,3 +173,5 @@ These rows capture the owner's phase 1 foundation instructions. The original pro
 | GC03 | P0 | Finalize at last bounded step and show correct provenance and continuation state | Implemented; local regression |
 | GC04 | P0 | Load owner-only literal provider settings with override and frontend isolation | Local loader regression |
 | GC05 | P0 | Preserve existing records, stage one-receipt repair comparison | Dry-run path; live read and repair require owner approval |
+
+Prompt 13 extends S04/S05 and D01/D06 with fixture-tested invite-only Google identity, rotating revocable device sessions, separately configured Gmail redirects, runtime-only Render startup and encrypted restore content digests. D02 has a bounded, tenant-selected on-demand path. Hosted migration, provider pilots, continuous worker, compiler qualification and release activation remain open.

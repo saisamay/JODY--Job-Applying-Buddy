@@ -55,3 +55,28 @@ def ollama_address() -> tuple[str, int]:
     ):
         raise ValueError("Choose a loopback HTTP origin for local Ollama.")
     return address.hostname, address.port or 80
+
+
+def web_origin() -> str:
+    import re
+
+    origin = os.getenv("JODY_WORKSPACE_ORIGIN", "").rstrip("/")
+    if re.fullmatch(r"https://[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*", origin):
+        return origin
+    if not origin and not private_preview():
+        return "http://127.0.0.1:3000"
+    raise ValueError("Configure the trusted HTTPS workspace origin.")
+
+
+def google_login() -> bool:
+    return os.getenv("RENDER") == "true" or os.getenv("JODY_LOGIN_MODE") == "google"
+
+
+def beta_capability(user: object, capability: str) -> bool:
+    """Grant only individually configured hosted read pilots."""
+    return (
+        private_preview()
+        and google_login()
+        and capability in {"SCREENING", "GMAIL_DISCOVERY"}
+        and os.getenv("JODY_BETA_" + capability + "_TENANT") == str(user)
+    )

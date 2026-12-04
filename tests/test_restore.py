@@ -12,7 +12,7 @@ from jody.config import database_url, runtime_url
 from jody.provision import provision
 from jody.security import PRIVATE_OWNER, encryption_key, runtime_engine, seal, tenant, unseal
 from jody.tables import connections, metadata
-from sqlalchemy import create_engine, delete, func, insert, make_url, select, text
+from sqlalchemy import create_engine, delete, insert, make_url, select, text
 
 
 def test_encrypted_restore(test_database, tmp_path: Path, monkeypatch):
@@ -21,6 +21,17 @@ def test_encrypted_restore(test_database, tmp_path: Path, monkeypatch):
     db = create_engine(source)
     provider = "restore_" + uuid4().hex
     nonce, ciphertext = seal(encryption_key(), PRIVATE_OWNER, provider, "synthetic backup canary")
+
+    def manifest(c):
+        return {
+            table.name: c.exec_driver_sql(
+                f"""SELECT count(*),md5(string_agg(row_digest,'' ORDER BY row_digest))
+                FROM (SELECT md5(to_jsonb(record)::text) AS row_digest
+                      FROM "{table.name}" AS record) AS inventory"""
+            ).one()
+            for table in metadata.sorted_tables
+        }
+
     with db.begin() as c:
         c.execute(
             insert(connections).values(
@@ -31,9 +42,7 @@ def test_encrypted_restore(test_database, tmp_path: Path, monkeypatch):
                 key_version=1,
             )
         )
-        counts = {
-            t.name: c.scalar(select(func.count()).select_from(t)) for t in metadata.sorted_tables
-        }
+        counts = manifest(c)
     db.dispose()
     target = source.set(database="jody_restore_" + uuid4().hex)
     admin = create_engine(source, isolation_level="AUTOCOMMIT")
@@ -109,10 +118,8 @@ def test_encrypted_restore(test_database, tmp_path: Path, monkeypatch):
             provision()
             check = create_engine(target)
             with check.connect() as c:
-                assert {
-                    t.name: c.scalar(select(func.count()).select_from(t))
-                    for t in metadata.sorted_tables
-                } == counts
+                assert manifest(c) == counts
+                assert c.scalar(text("SELECT '[1,0]'::vector <-> '[1,0]'::vector")) == 0
                 assert c.scalar(text("SELECT extversion FROM pg_extension WHERE extname='vector'"))
                 assert not c.scalar(
                     text(

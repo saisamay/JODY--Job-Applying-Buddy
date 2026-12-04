@@ -29,14 +29,14 @@ def assessment(
     note: str = "",
     expected: str | None = None,
 ) -> Assessment:
-    from .job_pipeline import dispatch, lock
+    from .job_pipeline import dispatch, lock, offline_screening
 
     if re.search(
         r"(?i)\bbearer\s+\S+|\b[0-9a-f]{64}\b|(?:api[_-]?key|password|secret)\s*[=:]\s*\S+", note
     ):
         raise HTTPException(422, "Remove credentials from the review note.")
     lock(c, owner)
-    if not dispatch(c):
+    if not dispatch(c) and not (action == "reassess" and offline_screening(c, owner)):
         raise HTTPException(409, "Trust assessment is paused.")
     row = (
         c.execute(

@@ -13,7 +13,7 @@ from sqlalchemy import Connection, Engine, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ..career.knowledge import pack, unpack
-from ..config import private_preview
+from ..config import beta_capability, private_preview
 from ..routes import Owner, session_digest
 from ..security import audit, digest, tenant
 from ..tables import gmail_accounts as accounts
@@ -47,6 +47,8 @@ class GmailStatus(BaseModel):
     state: str
     granted_scopes: dict[str, str] = Field(default_factory=dict)
     enabled: bool
+    hosted_discovery: bool = False
+    read_paused: bool = True
     account: str | None = None
     reconnect: bool = False
     last_success: datetime | None = None
@@ -64,6 +66,9 @@ def status(c: Connection) -> GmailStatus:
     row = c.execute(select(accounts)).mappings().one_or_none()
     last = c.execute(select(runs).order_by(runs.c.created_at.desc()).limit(1)).mappings().first()
     state = row["state"] if row else "Disconnected"
+    pilot = beta_capability(
+        c.scalar(text("SELECT current_setting('jody.user_id')")), "GMAIL_DISCOVERY"
+    )
     return GmailStatus(
         granted_scopes=(
             {
@@ -74,7 +79,9 @@ def status(c: Connection) -> GmailStatus:
             else {}
         ),
         state=state,
-        enabled=not private_preview() and google.configured(),
+        enabled=(not private_preview() or pilot) and google.configured(),
+        hosted_discovery=pilot,
+        read_paused=not bool(c.scalar(text("SELECT jody_dispatch_open()"))) if pilot else True,
         account=row["account"] if row else None,
         last_success=row["last_success"] if row else None,
         run_id=last["id"] if last else None,
@@ -99,8 +106,11 @@ def lock(c: Connection, owner: UUID) -> None:
         raise HTTPException(409, "A Gmail operation is in progress. Refresh shortly.")
 
 
-def gate(c: Connection) -> None:
-    if private_preview() or not c.scalar(text("SELECT jody_dispatch_open()")):
+def gate(c: Connection, discovery_owner: UUID | None = None) -> None:
+    if (
+        private_preview()
+        and (discovery_owner is None or not beta_capability(discovery_owner, "GMAIL_DISCOVERY"))
+    ) or not c.scalar(text("SELECT jody_dispatch_open()")):
         raise HTTPException(403, "Gmail access is paused or locked for this preview.")
     if not google.configured():
         raise HTTPException(503, "Configure the Google web client on the API.")
@@ -132,7 +142,7 @@ def read_status(request: Request, owner: Owner) -> GmailStatus:
 @router.put("/policy")
 def set_policy(payload: Policy, request: Request, owner: Owner) -> GmailStatus:
     with tenant(request.app.state.db, owner) as c:
-        if private_preview():
+        if private_preview() and not beta_capability(owner, "GMAIL_DISCOVERY"):
             raise HTTPException(403, "The hosted preview is locked.")
         lock(c, owner)
         row = account(c, owner)
@@ -164,7 +174,7 @@ def connect(
     capability: Literal["discovery", "responses", "send", "modify"] = "discovery",
 ) -> Consent:
     with tenant(request.app.state.db, owner) as c:
-        gate(c)
+        gate(c, owner if capability == "discovery" else None)
         lock(c, owner)
         row = account(c, owner)
         if capability != "discovery" and not row["grant"]:
@@ -200,9 +210,9 @@ CLEAR = dict(pending_scope=None, state_hash=None, session_hash=None, expires=Non
 def finish(payload: Callback, request: Request, owner: Owner, session: Session) -> GmailStatus:
     key = request.app.state.secret_key
     with tenant(request.app.state.db, owner) as c:
-        gate(c)
         lock(c, owner)
         row = account(c, owner)
+        gate(c, owner if row["pending_scope"] == "discovery" else None)
         if (
             row["state_hash"] != digest(payload.state)
             or row["session_hash"] != session
@@ -220,7 +230,7 @@ def finish(payload: Callback, request: Request, owner: Owner, session: Session) 
                 grant_type="authorization_code",
                 code=payload.code,
                 code_verifier=unpack(key, owner, "gmail:pkce", row["verifier"]).decode(),
-                redirect_uri=google.CALLBACK,
+                redirect_uri=google.callback_url(),
             )
             profile = google.call(google.BASE + "profile", token=grant["access_token"])
             who = str(profile.get("emailAddress", "")).lower()
@@ -268,7 +278,7 @@ def disconnect(request: Request, owner: Owner) -> GmailStatus:
         lock(c, owner)
         row = account(c, owner)
         revoked = False
-        if row["grant"] and not private_preview():
+        if row["grant"] and (not private_preview() or beta_capability(owner, "GMAIL_DISCOVERY")):
             try:
                 google.call(
                     "https://oauth2.googleapis.com/revoke",
@@ -316,7 +326,7 @@ def disconnect(request: Request, owner: Owner) -> GmailStatus:
 
 def enqueue(db: Engine, owner: UUID) -> UUID:
     with tenant(db, owner) as c:
-        gate(c)
+        gate(c, owner)
         lock(c, owner)
         row = account(c, owner)
         if not row["grant"] or row["state"] in {

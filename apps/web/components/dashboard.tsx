@@ -668,7 +668,12 @@ export function Dashboard({
           )}
           {id === "gmail" && (
             <>
-              <Gmail data={data.gmail} paused={paused} />
+              <Gmail
+                data={data.gmail}
+                paused={
+                  data.gmail.hosted_discovery ? data.gmail.read_paused : paused
+                }
+              />
               <Records
                 icon={Mail}
                 title="Email updates"
@@ -766,6 +771,7 @@ export function Dashboard({
           )}
           {id === "settings" && (
             <div className="work-split">
+              <Link href="/signin/devices">Manage signed-in devices</Link>
               <Preferences trust={data.trust_threshold} ats={data.ats_target} />
               <div className="vertical">
                 <Records

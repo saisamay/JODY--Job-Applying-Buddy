@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import {
+  identityApi,
   ApiError,
   api,
   candidateApi,
@@ -20,6 +21,8 @@ import {
   type Comparison,
 } from "../lib/api";
 
+import { saveSession } from "../lib/session";
+
 function message(error: unknown) {
   return error instanceof ApiError
     ? error.message
@@ -32,13 +35,7 @@ export async function signIn(
 ): Promise<string> {
   try {
     const session = await api.login({ key: String(form.get("key") || "") });
-    (await cookies()).set("jody_session", session.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: session.max_age,
-    });
+    await saveSession(session);
   } catch (error) {
     return message(error);
   }
@@ -527,4 +524,34 @@ export async function channelAction(op: string, form: FormData) {
   } catch (e) {
     return { message: message(e) };
   }
+}
+
+export async function startGoogle() {
+  let url: string;
+  try {
+    const result = await identityApi.start();
+    (await cookies()).set("jody_login_flow", result.ceremony, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 300,
+      path: "/auth/google/callback",
+    });
+    url = result.url;
+  } catch {
+    redirect("/signin?error=google");
+  }
+  redirect(url);
+}
+export async function revokeDevice(form: FormData) {
+  await identityApi.revoke(await ownerToken(), String(form.get("device")));
+  revalidatePath("/signin/devices");
+}
+export async function renewSession() {
+  try {
+    await saveSession(await identityApi.renew(await ownerToken()));
+  } catch {
+    redirect("/signin?error=google");
+  }
+  redirect("/workspace");
 }

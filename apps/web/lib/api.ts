@@ -595,3 +595,29 @@ export const channelApi = {
       key,
     ),
 };
+
+export const identityApi = {
+  start: () =>
+    request<{ url: string; ceremony: string }>("/auth/google/start", "POST"),
+  finish: (code: string, state: string, ceremony: string) =>
+    request<Schema["SessionToken"]>(
+      "/auth/google/callback",
+      "POST",
+      undefined,
+      { code, state, ceremony },
+    ),
+  renew: (token: string) =>
+    request<Schema["SessionToken"]>("/api/v1/session/renew", "POST", token),
+  devices: (token: string) =>
+    request<{ id: string; expires: string }[]>(
+      "/api/v1/session/devices",
+      "GET",
+      token,
+    ),
+  revoke: (token: string, id: string) =>
+    fetchApi(
+      "/api/v1/session/devices/" + encodeURIComponent(id),
+      "DELETE",
+      token,
+    ),
+};

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import delete, func, insert, select, text
 
+from .config import google_login
 from .contracts import Error, Job, Login, ManualJob, SessionToken
 from .job_pipeline import ingest
 from .security import PRIVATE_OWNER, audit, digest, tenant
@@ -31,6 +32,10 @@ def current_owner(request: Request, token: Annotated[str, Depends(session_digest
         owner = conn.scalar(text("SELECT jody_session_owner(:digest)"), {"digest": token})
     if owner is None:
         raise HTTPException(401, "Your session has expired. Sign in again.")
+    if google_login():
+        with tenant(request.app.state.db, owner) as conn:
+            if not conn.scalar(select(sessions.c.renew_until).where(sessions.c.digest == token)):
+                raise HTTPException(401, "Sign in with your invited Google account.")
     return UUID(str(owner))
 
 
@@ -39,6 +44,8 @@ Owner = Annotated[UUID, Depends(current_owner)]
 
 @router.post("/session")
 def login(payload: Login, request: Request) -> SessionToken:
+    if google_login():
+        raise HTTPException(401, "Use invited Google sign-in.")
     if not secrets.compare_digest(digest(payload.key), digest(request.app.state.owner_key)):
         raise HTTPException(401, "Invalid owner key.")
     token = secrets.token_urlsafe(32)

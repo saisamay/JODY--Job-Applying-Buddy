@@ -14,6 +14,7 @@ from xml.etree import ElementTree
 from fastapi import HTTPException
 from pypdf import PdfReader
 
+from ..config import private_preview
 from .knowledge import Json
 from .matching import INSTRUCTION
 from .service import latex_text
@@ -25,6 +26,11 @@ UNSAFE = re.compile(
 
 
 def pin() -> str:
+    if private_preview():
+        raise HTTPException(
+            503,
+            "Hosted compilation requires an isolated worker. Use an existing reviewed artifact.",
+        )
     try:
         value = (
             os.environ.get("JODY_LATEX_IMAGE_ID")
