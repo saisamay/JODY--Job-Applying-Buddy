@@ -518,3 +518,80 @@ export const mailTools = {
       { digest },
     ),
 };
+
+export type ChannelState = {
+  state: string;
+  bot: string | null;
+  verified_at: string | null;
+  notifications: boolean;
+  capabilities: string[];
+  quiet_start: number;
+  quiet_end: number;
+};
+export type ContactDraft = {
+  id: string;
+  profile: string;
+  state: string;
+  connection?: string;
+  introduction?: string;
+  followup?: string;
+  evidence: string;
+};
+const channels = "/api/v1/channels";
+export const channelApi = {
+  status: (t: string) =>
+    request<ChannelState>(channels + "/telegram", "GET", t),
+  bot: (t: string, op: string) => {
+    if (!["verify", "pair", "poll", "notify", "disconnect"].includes(op))
+      throw new ApiError(422, "Unknown operation");
+    return request<Record<string, unknown>>(
+      channels + "/telegram" + (op === "disconnect" ? "" : "/" + op),
+      op === "disconnect" ? "DELETE" : "POST",
+      t,
+    );
+  },
+  prefs: (t: string, enabled: boolean, start: number, end: number) =>
+    request(channels + "/telegram/preferences", "PUT", t, {
+      enabled,
+      start,
+      end,
+    }),
+  share: (
+    t: string,
+    source: string,
+    text: string,
+    label: string,
+    authorized: boolean,
+    key: string,
+  ) =>
+    request<{ opportunities: { job_id: string; new: boolean }[] }>(
+      channels + "/share",
+      "POST",
+      t,
+      { source, text, label, authorized },
+      key,
+    ),
+  ask: (t: string, text: string, confirm: boolean) =>
+    request<{ answer: string }>(channels + "/command", "POST", t, {
+      text,
+      confirm,
+    }),
+  contact: (t: string, package_id: string, profile: string, key: string) =>
+    request<{ id: string }>(
+      channels + "/contacts",
+      "POST",
+      t,
+      { package_id, profile },
+      key,
+    ),
+  draft: (t: string, id: string) =>
+    request<ContactDraft>(channels + "/contacts/" + packageId(id), "GET", t),
+  record: (t: string, id: string, action: string, key: string) =>
+    request<{ state: string }>(
+      channels + "/contacts/" + packageId(id),
+      "POST",
+      t,
+      { action },
+      key,
+    ),
+};

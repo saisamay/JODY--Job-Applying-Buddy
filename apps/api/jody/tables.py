@@ -30,7 +30,13 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
 job_source = Enum(
-    "whatsapp", "linkedin_feed", "linkedin_post", "manual", "gmail", name="job_source_enum"
+    "whatsapp",
+    "linkedin_feed",
+    "linkedin_post",
+    "manual",
+    "gmail",
+    "telegram",
+    name="job_source_enum",
 )
 job_status = Enum(
     "discovered",
@@ -132,6 +138,7 @@ profiles = Table(
     Column("linkedin_profile_url", Text),
     Column("portfolio_url", Text),
     Column("telegram_chat_id", BigInteger, unique=True),
+    doc("telegram_config"),
     Column("resume_git_repo_url", Text),
     Column("resume_master_branch", String(50), server_default="main"),
     Column("master_latex_template", Text),

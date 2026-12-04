@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import Connection, func, insert, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .eligibility import normalize
 from .gmail.extract import safe_url
@@ -202,4 +203,17 @@ def assessment(
             evidence=data,
         )
     )
+    if report.state in {"high_risk", "confirmed_scam"}:
+        from .tables import mail_activity
+
+        c.execute(
+            pg_insert(mail_activity)
+            .values(
+                user_id=owner,
+                event_key=f"risk:{jid}:{material}:{report.state}",
+                kind="suspicious_opportunity",
+                sealed=b"",
+            )
+            .on_conflict_do_nothing()
+        )
     return report

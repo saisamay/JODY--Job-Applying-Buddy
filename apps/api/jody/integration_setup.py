@@ -40,7 +40,10 @@ PROVIDERS = {
     "gmail": ("Gmail", "Authorize read-only mailbox access with the owner check."),
     "github": ("GitHub projects", "Check a selected repository using Contents read access."),
     "resume_git": ("Private LaTeX repository", "Verify the master file at a pinned commit."),
-    "telegram": ("Telegram", "Verify the operator bot. Private chat linking is pending."),
+    "telegram": (
+        "Telegram",
+        "Use the private Telegram panel to verify the operator bot and pair a chat.",
+    ),
     "gemini": ("Gemini", "Inspect the model catalog and your free project quota."),
     "groq": ("Groq", "Inspect available models and your organization’s free limits."),
     "openrouter": ("OpenRouter", "Check key access and zero-priced model availability."),

@@ -1091,3 +1091,64 @@ def test_separate_mailbox_grants(client, identity, supported_employer, monkeypat
         assert account(c, owner)["capabilities"] == {}
         with pytest.raises(HTTPException):
             access(c, owner, app.state.secret_key, "modify")
+
+
+def test_shared_post_reviewed_contact(client, identity, auth, supported_employer):
+    owner, h = identity
+    base = "/api/v1/channels"
+    profile = "https://www.linkedin.com/in/fixture-recruiter"
+    link = "https://fixture.example/jobs/1234"
+    text = f"Role: Systems Developer\nCompany: Fixture Employer\nRequired: Python\nRecruiter profile: {profile}\nPosting URL: {link}"
+    jid = ok(
+        client.post(
+            base + "/share",
+            headers=command(h),
+            json=dict(source="linkedin_post", text=text, authorized=True),
+        )
+    )["opportunities"][0]["job_id"]
+    source(client, h, "Services", "Projects\nBuilt REST APIs in Python.")
+    verify_all(client, h)
+    path = f"{API}/jobs/{jid}/packages"
+    assert client.post(path, headers=command(h), json={}).status_code == 409
+    assert supported_job(client, h, "Title: Systems Developer\nRequired: Python", link) == jid
+    rid = ok(client.post(path, headers=command(h), json={}))["id"]
+    ok(client.post(f"{API}/packages/{rid}/review", headers=command(h)))
+    ok(
+        client.post(
+            "/api/v1/handoff/packets",
+            headers=command(h),
+            json={
+                "package_id": rid,
+                "channel": "portal",
+                "confirm_destination": True,
+                "questions": [],
+            },
+        )
+    )
+    assert (
+        client.post(
+            base + "/contacts",
+            headers=command(h),
+            json={"package_id": rid, "profile": profile + "x"},
+        ).status_code
+        == 409
+    )
+    cid = ok(
+        client.post(
+            base + "/contacts", headers=command(h), json={"package_id": rid, "profile": profile}
+        )
+    )["id"]
+    detail = base + "/contacts/" + cid
+    assert client.get(detail, headers=auth).status_code == 404
+    assert "followup" not in ok(client.get(detail, headers=h))
+    for a in ["connect_sent", "accepted"]:
+        ok(client.post(detail, headers=command(h), json={"action": a}))
+    assert "Built REST APIs in Python." in ok(client.get(detail, headers=h))["introduction"]
+    for a in ["dm_sent", "followup_sent"]:
+        ok(client.post(detail, headers=command(h), json={"action": a}))
+    assert (
+        client.post(detail, headers=command(h), json={"action": "followup_sent"}).status_code == 409
+    )
+    ok(client.post(detail, headers=command(h), json={"action": "opt_out"}))
+    assert client.get(detail, headers=h).status_code == 409
+    assert client.post(base + "/telegram/verify", headers=h).status_code == 403

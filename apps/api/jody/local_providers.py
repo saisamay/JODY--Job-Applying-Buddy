@@ -9,12 +9,14 @@ NAMES = {
     "JODY_" + s
     for s in """GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI
 GITHUB_TOKEN GITHUB_REPOSITORY RESUME_GIT_REF RESUME_GIT_PATH GEMINI_API_KEY GROQ_API_KEY
-TELEGRAM_BOT_TOKEN OPENROUTER_API_KEY NTFY_TOKEN NTFY_BASE_URL OLLAMA_BASE_URL
+TELEGRAM_BOT_TOKEN TELEGRAM_WEBHOOK_SECRET OPENROUTER_API_KEY NTFY_TOKEN NTFY_BASE_URL OLLAMA_BASE_URL
 NEON_TEST_DATABASE_URL GMAIL_GEMINI_MODEL GMAIL_GROQ_MODEL""".split()
 }
 
 
 RUNTIME_NAMES = {
+    "JODY_TELEGRAM_BOT_TOKEN",
+    "JODY_TELEGRAM_WEBHOOK_SECRET",
     "JODY_GOOGLE_CLIENT_ID",
     "JODY_GOOGLE_CLIENT_SECRET",
     "JODY_OLLAMA_BASE_URL",
@@ -42,7 +44,8 @@ def load(names: set[str] | None = None) -> None:
                 value = value.strip()
                 if value[:1] in {"'", '"'} and value[-1:] == value[:1]:
                     value = value[1:-1]
-                os.environ.setdefault(name, value)
+                if not os.environ.get(name):
+                    os.environ[name] = value
 
 
 if __name__ == "__main__":

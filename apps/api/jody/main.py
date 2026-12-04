@@ -19,6 +19,7 @@ from .candidate_resumes import resumes_api
 from .career.access import bridge
 from .career.routes import career
 from .config import redis_url
+from .contact_assist import router as channels
 from .contracts import Error, Live, Ready
 from .controls import controls
 from .gmail.recruitment import router as recruitment
@@ -62,6 +63,7 @@ app.include_router(resumes_api)
 app.include_router(career)
 app.include_router(bridge)
 app.include_router(workspace)
+app.include_router(channels)
 app.include_router(handoff)
 
 
@@ -122,7 +124,7 @@ def ready(request: Request, response: Response) -> Ready:
                 conn.scalar(
                     text("""
                 SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'vector')
-                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0010_mail')
+                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0011_channels')
             """)
                 )
             )

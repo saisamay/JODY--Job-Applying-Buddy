@@ -15,6 +15,7 @@ import {
   type VaultInput,
   gmailApi,
   mailTools,
+  channelApi,
   policyApi,
   type Comparison,
 } from "../lib/api";
@@ -459,5 +460,71 @@ export async function mailOperation(
     return { status, items: await mailTools.list(t) };
   } catch (e) {
     return { status: message(e) };
+  }
+}
+
+export async function channelAction(op: string, form: FormData) {
+  try {
+    const t = await ownerToken(),
+      v = (k: string) => String(form.get(k) ?? "");
+    if (op === "share") {
+      const r = await channelApi.share(
+        t,
+        v("source"),
+        v("text"),
+        v("label"),
+        v("authorized") === "on",
+        randomUUID(),
+      );
+      revalidatePath("/workspace");
+      return {
+        message:
+          r.opportunities.length +
+          " sightings recorded, " +
+          r.opportunities.filter((x) => x.new).length +
+          " new vacancies.",
+      };
+    }
+    if (op === "ask")
+      return {
+        message: (await channelApi.ask(t, v("text"), v("confirm") === "on"))
+          .answer,
+      };
+    if (op === "contact" || op === "draft" || op === "record") {
+      let id = v("id");
+      if (op === "contact")
+        id = (
+          await channelApi.contact(t, v("package"), v("profile"), randomUUID())
+        ).id;
+      if (op === "record") {
+        const r = await channelApi.record(t, id, v("action"), randomUUID());
+        if (["failed", "replied"].includes(r.state))
+          return { message: "Contact sequence closed." };
+      }
+      return {
+        draft: await channelApi.draft(t, id),
+        message: "Contact record loaded.",
+      };
+    }
+    let note = "";
+    if (op === "prefs")
+      await channelApi.prefs(
+        t,
+        v("enabled") === "on",
+        Number(v("start")),
+        Number(v("end")),
+      );
+    else if (op !== "state") {
+      const r = await channelApi.bot(t, op);
+      note = String(
+        r.command ??
+          r.state ??
+          (r.updates as string[] | undefined)?.join(", ") ??
+          "",
+      );
+    }
+    return { bot: await channelApi.status(t), message: note };
+  } catch (e) {
+    return { message: message(e) };
   }
 }

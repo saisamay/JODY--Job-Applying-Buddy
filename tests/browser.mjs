@@ -183,6 +183,10 @@ test(
         }
       }
       await selectView(page, "Integrations");
+      await page.getByRole("button", { name: "Check pairing status" }).click();
+      await expect(
+        page.getByText("Disconnected ·", { exact: false }),
+      ).toBeVisible();
       await page
         .getByRole("combobox", { name: "Provider" })
         .selectOption("groq");
@@ -204,6 +208,11 @@ test(
         .click();
       await expect(groqCard).toContainText("Disconnected");
       await selectView(page, "Overview");
+      await page.getByLabel("Workspace question").fill("/status");
+      await page.getByRole("button", { name: "Ask JODY", exact: true }).click();
+      await expect(
+        page.getByText("Processing paused", { exact: true }),
+      ).toBeVisible();
       await expect(page.getByText("Background tasks paused")).toBeVisible();
       await page.getByRole("button", { name: "Resume tasks" }).click();
       await expect(page.getByText("Background tasks active")).toBeVisible();

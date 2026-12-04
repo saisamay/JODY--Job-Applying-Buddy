@@ -68,6 +68,7 @@ class JobView(BaseModel):
     canonical: dict[str, Any] | None
     screening: Screening | None
     sightings: int
+    shared_source: str | None = None
     manual: bool
     possible_duplicates: list[UUID]
     platform_job_id: str | None
@@ -167,6 +168,15 @@ def overview(request: Request, owner: Owner) -> Workspace:
                 func.coalesce(evidence.c.facts["possible_duplicates"], text("'[]'::jsonb")).label(
                     "possible_duplicates"
                 ),
+                select(cast(observations.c.source, String))
+                .where(
+                    observations.c.job_id == jobs.c.id,
+                    observations.c.source.in_(["linkedin_post", "telegram", "whatsapp"]),
+                )
+                .order_by(observations.c.created_at.desc())
+                .limit(1)
+                .scalar_subquery()
+                .label("shared_source"),
                 evidence.c.platform.label("gmail_platform"),
                 evidence.c.needs_review.label("gmail_review"),
                 evidence.c.facts["employment_type"].astext.label("employment_type"),
@@ -378,7 +388,7 @@ def overview(request: Request, owner: Owner) -> Workspace:
 
 
 class SourcePolicy(BaseModel):
-    kind: Literal["whatsapp", "linkedin_feed", "linkedin_post", "manual"]
+    kind: Literal["whatsapp", "linkedin_feed", "linkedin_post", "manual", "telegram"]
     identifier: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
     ]

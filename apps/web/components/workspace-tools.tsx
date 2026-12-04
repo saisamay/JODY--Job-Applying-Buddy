@@ -467,7 +467,13 @@ export function PolicyForm({ block }: { block: boolean }) {
           <select name="kind">
             {(block
               ? ["domain", "company", "email"]
-              : ["manual", "whatsapp", "linkedin_feed", "linkedin_post"]
+              : [
+                  "manual",
+                  "whatsapp",
+                  "linkedin_feed",
+                  "linkedin_post",
+                  "telegram",
+                ]
             ).map((v) => (
               <option key={v} value={v}>
                 {v.replace("_", " ")}

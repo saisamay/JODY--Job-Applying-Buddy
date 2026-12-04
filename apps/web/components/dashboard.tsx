@@ -1,4 +1,5 @@
 "use client";
+import { ChannelTools } from "./channel-tools";
 import { ResumePackages } from "./resume-packages";
 import { ApplicationHandoff, AnswerVault } from "./application-handoff";
 import { gmailSource } from "../lib/gmail-display";
@@ -238,7 +239,11 @@ function Jobs({
                     ? gmailSource(j.gmail_platform)
                     : j.company ||
                       sourceHost(j.source_url) ||
-                      (j.manual ? "Manual entry" : "Source unknown")}{" "}
+                      (j.shared_source
+                        ? pretty(j.shared_source) + " · owner shared"
+                        : j.manual
+                          ? "Manual entry"
+                          : "Source unknown")}{" "}
                   · {date(j.created_at)}
                 </small>
               </span>
@@ -619,6 +624,11 @@ export function Dashboard({
             </h1>
             <p>{descriptions[id]}</p>
           </div>
+          {["integrations", "outreach", "discovery", "overview"].includes(
+            id,
+          ) && (
+            <ChannelTools key={id} view={id} jobs={data.jobs} locked={locked} />
+          )}
           {id === "overview" && <Overview data={data} />}
           {id === "discovery" && (
             <div className="work-split wide-left">
@@ -732,7 +742,9 @@ export function Dashboard({
                   Gmail · {data.gmail.state}
                 </Link>
                 {data.integration_cards
-                  .filter((card) => card.provider !== "gmail")
+                  .filter(
+                    (card) => !["gmail", "telegram"].includes(card.provider),
+                  )
                   .map((card) => (
                     <div className="connection" key={card.provider}>
                       <div>
