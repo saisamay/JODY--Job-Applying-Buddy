@@ -184,3 +184,9 @@ Manual email and portal packet preparation use the reviewed package and current 
 Local regression passed 120 backend tests with one optional Ollama skip. Python lint, formatting and typing and frontend lint, formatting, typing and production build passed. Local migration 0009_handoff preserved row-content digests for 46 jobs, nine Gmail receipts and 46 evidence associations. A synthetic mobile workflow exercised the answer vault, resume and ATS review, missing-answer correction, approval, attachment download, validated portal redirect and outcome recovery after reload. The portal destination was never contacted. Hosted databases and deployments remain at their previous checkpoint.
 
 Both browser regression checks passed on a disposable stack. Workspace navigation and layout were exercised at 360, 390, 768, 1024 and 1440 pixels.
+
+### Prompt 11 · Local recruitment mailbox checkpoint · 4 December 2026
+
+Synthetic tests covered independent OAuth grants, revocation, classification, exact email preparation, single-use concurrent dispatch, a confirmed provider receipt, an uncertain timeout, response correlation, deduplication, rejection tracking, notification visibility and reversible archive/undo. The local schema upgrade retained identical contents for 46 jobs, nine receipts and 46 evidence associations. No production migration or deployment occurred. Additional Gmail reads, sending and mailbox modification require separate owner authorization for the live pilot. Continuous hosted workers and external notification delivery remain deferred.
+
+Final local regression passed 136 backend tests with one optional Ollama skip. Frontend lint, formatting, type checking and production build passed. No new Google capability was live-verified.

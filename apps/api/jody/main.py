@@ -21,6 +21,7 @@ from .career.routes import career
 from .config import redis_url
 from .contracts import Error, Live, Ready
 from .controls import controls
+from .gmail.recruitment import router as recruitment
 from .gmail.worker import router as gmail
 from .handoff import router as handoff
 from .integration_setup import callback_contract
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="JODY", version="0.1.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(gmail)
+app.include_router(recruitment)
 app.include_router(callback_contract)
 app.include_router(controls)
 app.include_router(candidate)
@@ -120,7 +122,7 @@ def ready(request: Request, response: Response) -> Ready:
                 conn.scalar(
                     text("""
                 SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'vector')
-                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0009_handoff')
+                   AND EXISTS (SELECT FROM alembic_version WHERE version_num = '0010_mail')
             """)
                 )
             )

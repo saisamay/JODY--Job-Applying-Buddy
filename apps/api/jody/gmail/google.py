@@ -10,13 +10,20 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
 
-from ..integration_setup import READ_SCOPE
+from ..integration_setup import READ_SCOPE as READ_SCOPE
 from ..provider_check import NoRedirect
 
 CALLBACK = "http://127.0.0.1:3000/gmail/callback"
 AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 BASE = "https://gmail.googleapis.com/gmail/v1/users/me/"
+
+
+SCOPES = {
+    "responses": READ_SCOPE,
+    "send": READ_SCOPE + " https://www.googleapis.com/auth/gmail.send",
+    "modify": "https://www.googleapis.com/auth/gmail.modify",
+}
 
 
 class Problem(Exception):
@@ -29,7 +36,7 @@ def configured() -> bool:
     return all(os.getenv("JODY_GOOGLE_" + k) for k in ("CLIENT_ID", "CLIENT_SECRET"))
 
 
-def authorize(state: str, verifier: str) -> str:
+def authorize(state: str, verifier: str, scope: str = READ_SCOPE) -> str:
     challenge = (
         base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     )
@@ -43,7 +50,7 @@ def authorize(state: str, verifier: str) -> str:
                 response_type="code",
                 access_type="offline",
                 prompt="consent",
-                scope=READ_SCOPE,
+                scope=scope,
                 state=state,
                 code_challenge_method="S256",
                 code_challenge=challenge,
@@ -52,12 +59,24 @@ def authorize(state: str, verifier: str) -> str:
     )
 
 
-def call(url: str, *, token: str = "", form: dict[str, str] | None = None) -> dict[str, Any]:
+def call(
+    url: str,
+    *,
+    token: str = "",
+    form: dict[str, str] | None = None,
+    payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     req = Request(
         url,
-        data=urlencode(form).encode() if form is not None else None,
+        data=urlencode(form).encode()
+        if form is not None
+        else json.dumps(payload).encode()
+        if payload is not None
+        else None,
         headers={"Authorization": "Bearer " + token} if token else {},
     )
+    if payload is not None:
+        req.add_header("Content-Type", "application/json")
     try:
         with build_opener(NoRedirect()).open(req, timeout=8) as r:
             raw = r.read(2_000_001)
@@ -97,7 +116,7 @@ def call(url: str, *, token: str = "", form: dict[str, str] | None = None) -> di
         raise Problem("Temporarily unavailable") from None
 
 
-def exchange(**params: str) -> dict[str, Any]:
+def exchange(expected: str = READ_SCOPE, **params: str) -> dict[str, Any]:
     obj = call(
         TOKEN,
         form={
@@ -106,7 +125,9 @@ def exchange(**params: str) -> dict[str, Any]:
             "client_secret": os.environ["JODY_GOOGLE_CLIENT_SECRET"],
         },
     )
-    if set(str(obj.get("scope", "")).split()) != {READ_SCOPE} or not obj.get("access_token"):
+    if set(str(obj.get("scope", "")).split()) != set(expected.split()) or not obj.get(
+        "access_token"
+    ):
         raise Problem("Authorization required")
     return obj
 

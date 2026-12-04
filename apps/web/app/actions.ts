@@ -14,6 +14,7 @@ import {
   type PacketDecision,
   type VaultInput,
   gmailApi,
+  mailTools,
   policyApi,
   type Comparison,
 } from "../lib/api";
@@ -272,8 +273,13 @@ export async function gmailAction(_: string, form: FormData) {
   let url = "";
   try {
     const t = await ownerToken();
-    if (action === "connect") {
-      url = (await gmailApi.connect(t)).url;
+    if (["connect", "responses", "send", "modify"].includes(String(action))) {
+      url = (
+        await gmailApi.connect(
+          t,
+          action === "connect" ? "discovery" : String(action),
+        )
+      ).url;
       (await cookies()).set("jody_gmail_return", t, {
         httpOnly: true,
         sameSite: "lax",
@@ -427,5 +433,31 @@ export async function handoffCopy(
     return { value: field === "answer" ? m.answers[index]?.value : m[field] };
   } catch (e) {
     return { error: message(e) };
+  }
+}
+
+export async function mailOperation(
+  op: string,
+  id = "",
+  value = "",
+  extra = "",
+) {
+  try {
+    const t = await ownerToken();
+    let status = "Inbox refreshed";
+    if (op === "read") await mailTools.read(t, id);
+    else if (op === "bounded") status = (await mailTools.sync(t, id)).state;
+    else if (op === "response")
+      status = (await mailTools.response(t, id, value)).state;
+    else if (op === "authorize")
+      status = (await mailTools.authorize(t, id, value, randomUUID()))
+        .approval_id;
+    else if (op === "send")
+      status = (await mailTools.send(t, id, value, extra)).state;
+    else if (["archive", "trash", "undo", "label"].includes(op))
+      status = (await mailTools.hygiene(t, id, op, extra)).state;
+    return { status, items: await mailTools.list(t) };
+  } catch (e) {
+    return { status: message(e) };
   }
 }

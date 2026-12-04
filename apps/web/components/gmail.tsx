@@ -1,8 +1,8 @@
 "use client";
 import { runState } from "../lib/gmail-display";
 import { useActionState, useState } from "react";
-import { gmailAction } from "../app/actions";
-import type { WorkspaceData } from "../lib/api";
+import { gmailAction, mailOperation } from "../app/actions";
+import type { WorkspaceData, MailNotice } from "../lib/api";
 export function Gmail({
   data,
   paused,
@@ -21,6 +21,27 @@ export function Gmail({
       }}
     >
       <h2>Gmail job alerts</h2>
+      <details>
+        <summary>Gmail permissions</summary>
+        {Object.entries(data.granted_scopes ?? {}).map(([k, v]) => (
+          <p key={k}>
+            {k} · {v}
+          </p>
+        ))}
+        <form action={act}>
+          {["responses", "send", "modify"].map((cap) => (
+            <button
+              key={cap}
+              name="action"
+              value={cap}
+              disabled={pending || paused || !data.account}
+            >
+              Authorize {cap}
+            </button>
+          ))}
+        </form>
+      </details>
+      <MailboxInbox />
       <p>
         {runState(
           data.state,
@@ -152,5 +173,75 @@ export function Gmail({
       </form>
       <p role="status">{pending ? "Working…" : message}</p>
     </section>
+  );
+}
+
+export function MailboxInbox() {
+  const [items, setItems] = useState<MailNotice[]>([]);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [label, setLabel] = useState("");
+  async function run(op: string, id = "") {
+    setBusy(true);
+    try {
+      const r = await mailOperation(op, id, "", label);
+      if (r.items) setItems(r.items);
+      setMsg(r.status);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="surface">
+      <summary>Private notification inbox</summary>
+      <button disabled={busy} onClick={() => run("list")}>
+        Load timeline
+      </button>
+      <label>
+        Gmail user label ID{" "}
+        <input value={label} onChange={(e) => setLabel(e.target.value)} />
+      </label>
+      <p role="status">{msg}</p>
+      {items.map((i) => (
+        <article key={i.id}>
+          <b>{i.classification ?? i.kind}</b> · {i.read ? "read" : "unread"}
+          <p>
+            {i.at} · {i.company} {i.role} {i.application_id}{" "}
+            {i.review ? "Review required" : ""} {i.state}
+          </p>
+          {Object.entries(i.facts ?? {}).map(([k, v]) => (
+            <p key={k}>
+              {k} · {v}
+            </p>
+          ))}
+          {!i.read && (
+            <button disabled={busy} onClick={() => run("read", i.id)}>
+              Mark read
+            </button>
+          )}
+          {i.application_id &&
+            ["rejected", "suspicious"].includes(i.classification ?? "") &&
+            [
+              "archive",
+              "label",
+              ...(i.classification === "suspicious" ? ["trash"] : []),
+              "undo",
+            ].map((op) => (
+              <button
+                disabled={busy}
+                key={op}
+                onClick={() => {
+                  if (
+                    window.confirm("Confirm " + op + " for this Gmail message?")
+                  )
+                    void run(op, i.id);
+                }}
+              >
+                {op}
+              </button>
+            ))}
+        </article>
+      ))}
+    </details>
   );
 }

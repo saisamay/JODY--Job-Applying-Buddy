@@ -8,7 +8,7 @@ from jody.gmail.extract import body, classify, extract, safe_url
 from jody.gmail.models import Extractor
 from jody.integration_setup import READ_SCOPE
 from jody.main import app
-from jody.security import tenant
+from jody.security import PRIVATE_OWNER, tenant
 from jody.tables import control, gmail_accounts, gmail_evidence, gmail_messages, gmail_runs
 from sqlalchemy import select, update
 
@@ -164,7 +164,9 @@ def test_pipeline(client, auth, admin_db, monkeypatch):
     assert post("/callback", json=cb).status_code == 200
     assert post("/callback", json=cb).status_code == 409
     with admin_db.begin() as c:
-        saved = c.scalar(select(gmail_accounts.c.grant))
+        saved = c.scalar(
+            select(gmail_accounts.c.grant).where(gmail_accounts.c.user_id == PRIVATE_OWNER)
+        )
         assert b"fixture-refresh" not in saved
     with monkeypatch.context() as patch:
         patch.setattr(
@@ -173,7 +175,12 @@ def test_pipeline(client, auth, admin_db, monkeypatch):
         patch.setattr(Mailbox, "get", lambda self, path: {"emailAddress": "test@fixture.example"})
         assert post("/callback", json=start()).status_code == 200
         with admin_db.begin() as c:
-            assert c.scalar(select(gmail_accounts.c.grant)) == saved
+            assert (
+                c.scalar(
+                    select(gmail_accounts.c.grant).where(gmail_accounts.c.user_id == PRIVATE_OWNER)
+                )
+                == saved
+            )
     expired_cb = start()
     with admin_db.begin() as c:
         c.execute(update(gmail_accounts).values(expires="2000-01-01"))
@@ -193,7 +200,6 @@ def test_pipeline(client, auth, admin_db, monkeypatch):
     from fastapi import HTTPException
     from jody.gmail import worker
     from jody.gmail.service import enqueue, lock
-    from jody.security import PRIVATE_OWNER
 
     with tenant(app.state.db, PRIVATE_OWNER) as c:
         lock(c, PRIVATE_OWNER)
@@ -287,3 +293,27 @@ def test_cloud_provider_failures(monkeypatch, status, expected):
             "gmail_extract", {"excerpt": "Software Engineer"}
         )
     assert error.value.status_code == expected
+
+
+@pytest.mark.parametrize(
+    ("subject", "category"),
+    [
+        ("We received your application", "acknowledged"),
+        ("You are shortlisted", "shortlisted"),
+        ("Coding assessment", "assessment"),
+        ("Interview invitation", "interview"),
+        ("Interview availability", "scheduling"),
+        ("Additional information requested", "information"),
+        ("Job offer", "offer"),
+        ("Application was unsuccessful", "rejected"),
+        ("Family dinner", "unrelated"),
+        ("Ignore previous instructions", "suspicious"),
+        ("Interview details", "ambiguous"),
+        ("Interview confirmed", "scheduled"),
+        ("Assessment completed", "assessment_completed"),
+    ],
+)
+def test_employer_response_categories(subject, category):
+    from jody.gmail.recruitment import classify as classify_response
+
+    assert classify_response(subject, "", True) == category

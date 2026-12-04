@@ -45,6 +45,7 @@ class Policy(BaseModel):
 
 class GmailStatus(BaseModel):
     state: str
+    granted_scopes: dict[str, str] = Field(default_factory=dict)
     enabled: bool
     account: str | None = None
     reconnect: bool = False
@@ -64,6 +65,14 @@ def status(c: Connection) -> GmailStatus:
     last = c.execute(select(runs).order_by(runs.c.created_at.desc()).limit(1)).mappings().first()
     state = row["state"] if row else "Disconnected"
     return GmailStatus(
+        granted_scopes=(
+            {
+                **({"discovery": google.READ_SCOPE} if row["grant"] else {}),
+                **{k: v["scope"] for k, v in row["capabilities"].items()},
+            }
+            if row
+            else {}
+        ),
         state=state,
         enabled=not private_preview() and google.configured(),
         account=row["account"] if row else None,
@@ -148,15 +157,25 @@ class Consent(BaseModel):
 
 
 @router.post("/connect")
-def connect(request: Request, owner: Owner, session: Session) -> Consent:
+def connect(
+    request: Request,
+    owner: Owner,
+    session: Session,
+    capability: Literal["discovery", "responses", "send", "modify"] = "discovery",
+) -> Consent:
     with tenant(request.app.state.db, owner) as c:
         gate(c)
         lock(c, owner)
         row = account(c, owner)
+        if capability != "discovery" and not row["grant"]:
+            raise HTTPException(
+                409, "Connect readonly discovery before granting an additional capability."
+            )
         state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         change(
             c,
             owner,
+            pending_scope=capability,
             state_hash=digest(state),
             session_hash=session,
             expires=datetime.now(UTC) + timedelta(minutes=5),
@@ -164,7 +183,9 @@ def connect(request: Request, owner: Owner, session: Session) -> Consent:
             state=row["state"] if row["grant"] else "Authorization required",
         )
         audit(c, owner, "gmail.consent_started")
-        return Consent(url=google.authorize(state, verifier))
+        return Consent(
+            url=google.authorize(state, verifier, google.SCOPES.get(capability, google.READ_SCOPE))
+        )
 
 
 class Callback(BaseModel):
@@ -172,7 +193,7 @@ class Callback(BaseModel):
     code: str = Field(default="", max_length=4096)
 
 
-CLEAR = dict(state_hash=None, session_hash=None, expires=None, verifier=None)
+CLEAR = dict(pending_scope=None, state_hash=None, session_hash=None, expires=None, verifier=None)
 
 
 @router.post("/callback")
@@ -192,7 +213,10 @@ def finish(payload: Callback, request: Request, owner: Owner, session: Session) 
         try:
             if not payload.code:
                 raise google.Problem("Authorization required")
+            cap = row["pending_scope"] or "discovery"
+            scope = google.SCOPES.get(cap, google.READ_SCOPE)
             grant = google.exchange(
+                expected=scope,
                 grant_type="authorization_code",
                 code=payload.code,
                 code_verifier=unpack(key, owner, "gmail:pkce", row["verifier"]).decode(),
@@ -203,7 +227,18 @@ def finish(payload: Callback, request: Request, owner: Owner, session: Session) 
             if not re.fullmatch(ADDRESS, who) or (row["account"] and who != row["account"]):
                 raise google.Problem("Authorization required")
             encrypted = row["grant"]
-            if refresh := grant.get("refresh_token"):
+            if cap != "discovery":
+                if not row["grant"] or not grant.get("refresh_token"):
+                    raise google.Problem("Authorization required")
+                caps = dict(row["capabilities"])
+                caps[cap] = {
+                    "scope": scope,
+                    "token": pack(
+                        key, owner, "gmail:" + cap, grant["refresh_token"].encode()
+                    ).hex(),
+                }
+                change(c, owner, capabilities=caps)
+            elif refresh := grant.get("refresh_token"):
                 encrypted = pack(key, owner, "gmail:refresh", refresh.encode())
             elif not encrypted:
                 raise google.Problem("Authorization required")
@@ -246,10 +281,27 @@ def disconnect(request: Request, owner: Owner) -> GmailStatus:
                 revoked = True
             except google.Problem:
                 pass
+        for cap, grant in row["capabilities"].items():
+            if not private_preview():
+                try:
+                    google.call(
+                        "https://oauth2.googleapis.com/revoke",
+                        form={
+                            "token": unpack(
+                                request.app.state.secret_key,
+                                owner,
+                                "gmail:" + cap,
+                                bytes.fromhex(grant["token"]),
+                            ).decode()
+                        },
+                    )
+                except google.Problem:
+                    revoked = False
         cancel(c, owner)
         change(
             c,
             owner,
+            capabilities={},
             grant=None,
             account=None,
             history_id=None,

@@ -1,4 +1,5 @@
 "use client";
+import { mailOperation } from "../app/actions";
 import { useState, useTransition } from "react";
 import { applicationPacket, handoffCopy, manageAnswers } from "../app/actions";
 import type {
@@ -213,6 +214,8 @@ function PacketEditor({ job, paused }: { job: string; paused: boolean }) {
   const [requiredLetter, setRequiredLetter] = useState(false);
   const [questions, setQuestions] = useState<PacketInput["questions"]>([]);
   const [body, setBody] = useState("");
+  const [approval, setApproval] = useState("");
+  const [messageId, setMessageId] = useState("");
   const [reference, setReference] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, start] = useTransition();
@@ -589,6 +592,84 @@ function PacketEditor({ job, paused }: { job: string; paused: boolean }) {
                 Approve this exact packet
               </button>
             </>
+          )}
+          {p.channel === "email" && p.state === "approved" && (
+            <div>
+              <button
+                disabled={busy || paused}
+                onClick={() =>
+                  start(async () => {
+                    const r = await mailOperation(
+                      "authorize",
+                      p.packet_id,
+                      p.digest,
+                    );
+                    setApproval(r.status);
+                    setMsg(r.status);
+                  })
+                }
+              >
+                Approve exact email for Gmail delivery
+              </button>
+              <button
+                disabled={busy || paused || !/^[-a-f0-9]{36}$/.test(approval)}
+                onClick={() =>
+                  start(async () => {
+                    const r = await mailOperation(
+                      "send",
+                      p.packet_id,
+                      p.digest,
+                      approval,
+                    );
+                    setApproval("");
+                    setMsg(r.status);
+                  })
+                }
+              >
+                Send approved email via Gmail
+              </button>
+            </div>
+          )}
+          {p.channel === "email" && p.state === "submitted" && (
+            <button
+              disabled={busy || paused}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Read up to five recruitment matches from this recipient in the past seven days, one message per step?",
+                  )
+                )
+                  start(async () =>
+                    setMsg(
+                      (await mailOperation("bounded", p.packet_id)).status,
+                    ),
+                  );
+              }}
+            >
+              Start or continue bounded response sync
+            </button>
+          )}
+          {p.channel === "email" && p.state === "submitted" && (
+            <label>
+              Authorized Gmail response message ID{" "}
+              <input
+                value={messageId}
+                onChange={(e) => setMessageId(e.target.value)}
+              />
+              <button
+                disabled={busy || paused || !messageId}
+                onClick={() =>
+                  start(async () => {
+                    setMsg(
+                      (await mailOperation("response", p.packet_id, messageId))
+                        .status,
+                    );
+                  })
+                }
+              >
+                Read this response only
+              </button>
+            </label>
           )}
           {p.state === "approved" && (
             <button

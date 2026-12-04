@@ -324,6 +324,17 @@ def step(
             attempts = run["attempts"] + 1
             retry = attempts < 4 and exc.state in {"Rate limited", "Temporarily unavailable"}
             n["failures"] += 1
+            if not retry:
+                from .recruitment import record
+
+                record(
+                    c,
+                    owner,
+                    key,
+                    "worker:" + str(run["id"]),
+                    "worker_failure",
+                    {"state": exc.state},
+                )
             change(c, owner, state=exc.state)
             c.execute(
                 update(runs)

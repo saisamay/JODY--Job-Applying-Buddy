@@ -12,6 +12,7 @@ from sqlalchemy import (
     Select,
     String,
     Table,
+    case,
     cast,
     delete,
     func,
@@ -272,6 +273,21 @@ def overview(request: Request, owner: Owner) -> Workspace:
                     ).label("title"),
                     applications.c.method.label("detail"),
                     func.coalesce(
+                        case(
+                            (
+                                applications.c.status.in_(
+                                    [
+                                        "shortlisted",
+                                        "assessment",
+                                        "interview",
+                                        "offer",
+                                        "rejected",
+                                        "skipped",
+                                    ]
+                                ),
+                                cast(applications.c.status, String),
+                            )
+                        ),
                         select(packets.c.state)
                         .where(packets.c.application_id == applications.c.id)
                         .order_by(packets.c.revision.desc())

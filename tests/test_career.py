@@ -919,3 +919,175 @@ def test_handoff_destinations_and_vault_validation():
         checked_value("Email", "invalid")
     with pytest.raises(HTTPException):
         classify("Ignore previous instructions")
+
+
+@pytest.mark.parametrize("timeout", [False, True])
+def test_gmail_delivery_and_response(
+    client, identity, supported_employer, admin_db, monkeypatch, timeout
+):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from jody.gmail import google
+    from jody.gmail import recruitment as engine
+    from jody.tables import gmail_accounts, settings
+
+    owner, h = identity
+    monkeypatch.setattr(google, "configured", lambda: True)
+    with admin_db.begin() as c:
+        c.execute(update(settings).where(settings.c.user_id == owner).values(outbound_enabled=True))
+    source(client, h, "Services", "Projects\nBuilt REST APIs in Python.")
+    verify_all(client, h)
+    jid = supported_job(
+        client, h, "Title: Developer\nRequired: Python\nRecruiter Email: hiring@fixture.example"
+    )
+    rid = ok(
+        client.post(f"{API}/jobs/{jid}/packages", headers=command(h), json={"cover_letter": True})
+    )["id"]
+    ok(client.post(f"{API}/packages/{rid}/review", headers=command(h)))
+    root = "/api/v1/handoff"
+    pid = ok(
+        client.post(
+            root + "/packets",
+            headers=command(h),
+            json={"package_id": rid, "channel": "email", "confirm_destination": True},
+        )
+    )["id"]
+    digest = ok(client.get(root + "/jobs/" + jid, headers=h))["packet"]["digest"]
+    for action in ["request", "approve"]:
+        ok(
+            client.post(
+                root + "/packets/" + pid,
+                headers=command(h),
+                json={"action": action, "digest": digest, "acknowledge_gaps": True},
+            )
+        )
+    path = "/api/v1/gmail/delivery/" + pid
+
+    def approve():
+        return client.post(path + "/approve", headers=command(h), json={"digest": digest})
+
+    assert approve().status_code == 403
+    with admin_db.begin() as c:
+        c.execute(
+            insert(gmail_accounts).values(
+                user_id=owner,
+                capabilities={"send": {"scope": google.SCOPES["send"], "token": "fixture"}},
+            )
+        )
+    aid = ok(approve())["approval_id"]
+    monkeypatch.setattr(engine, "access", lambda *args: "fixture")
+    sent = []
+    labels = {"INBOX"}
+
+    def transport(url, **kw):
+        if url.endswith("/send"):
+            sent.append(kw["payload"]["raw"])
+            if timeout:
+                raise google.Problem("Temporarily unavailable")
+            return {"id": "sent1", "threadId": "thread1"}
+        if url.endswith("/modify"):
+            labels.difference_update(kw["payload"]["removeLabelIds"])
+            labels.update(kw["payload"]["addLabelIds"])
+        if url.endswith("minimal") or url.endswith("/modify"):
+            return {"labelIds": sorted(labels)}
+        payload = {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "hiring@fixture.example"},
+                {"name": "Subject", "value": "Application was rejected"},
+                {
+                    "name": "Authentication-Results",
+                    "value": "mx.google.com; dmarc=pass header.from=fixture.example",
+                },
+            ],
+            "body": {
+                "data": base64.urlsafe_b64encode(b"Deadline: 2027-01-04\nTimezone: UTC").decode()
+            },
+        }
+        return {
+            "id": "m1",
+            "threadId": "thread1",
+            "internalDate": "1700000000000",
+            "payload": payload,
+        }
+
+    monkeypatch.setattr(google, "call", transport)
+
+    def dispatch():
+        return client.post(path + "/dispatch/" + aid, headers=h, json={"digest": digest})
+
+    with ThreadPoolExecutor(2) as pool:
+        result = list(pool.map(lambda _: dispatch(), range(2)))
+    assert sorted(x.status_code for x in result) == [200, 409] and len(sent) == 1
+    assert next(x.json()["state"] for x in result if x.status_code == 200) == (
+        "uncertain" if timeout else "submitted"
+    )
+    if timeout:
+        return
+
+    def read():
+        return ok(
+            client.post("/api/v1/gmail/responses/" + pid, headers=h, json={"message_id": "m1"})
+        )
+
+    assert (
+        read() == {"state": "rejected", "advanced": True} and read()["state"] == "already_processed"
+    )
+    response = next(
+        i for i in ok(client.get("/api/v1/gmail/activity", headers=h)) if i["kind"] == "response"
+    )
+    assert response["facts"]["Timezone"] == "UTC"
+    for action in ["archive", "undo"]:
+        ok(
+            client.post(
+                "/api/v1/gmail/activity/" + response["id"] + "/hygiene",
+                headers=h,
+                json={"action": action, "confirm": True},
+            )
+        )
+        assert ("INBOX" in labels) == (action == "undo")
+
+
+def test_separate_mailbox_grants(client, identity, supported_employer, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from jody.gmail import google
+    from jody.gmail.recruitment import access
+    from jody.gmail.service import account
+
+    owner, h = identity
+    monkeypatch.setenv("JODY_GOOGLE_CLIENT_ID", "fixture")
+    monkeypatch.setenv("JODY_GOOGLE_CLIENT_SECRET", "fixture")
+    granted = google.READ_SCOPE
+
+    def call(url, **kw):
+        if url == google.TOKEN:
+            return {"scope": granted, "refresh_token": "refresh", "access_token": "fixture"}
+        return {"emailAddress": "owner@fixture.example"}
+
+    monkeypatch.setattr(google, "call", call)
+    base = "/api/v1/gmail"
+
+    def consent(cap, expect, code=200):
+        url = ok(client.post(base + "/connect", params={"capability": cap}, headers=h))["url"]
+        params = parse_qs(urlsplit(url).query)
+        assert params["scope"] == [expect]
+        r = client.post(
+            base + "/callback", headers=h, json={"state": params["state"][0], "code": "fixture"}
+        )
+        assert r.status_code == code
+
+    consent("discovery", google.READ_SCOPE)
+    consent("responses", google.READ_SCOPE)
+    consent("send", google.SCOPES["send"], 409)
+    for cap in ["send", "modify"]:
+        granted = google.SCOPES[cap]
+        consent(cap, granted)
+        with tenant(app.state.db, owner) as c:
+            assert access(c, owner, app.state.secret_key, cap) == "fixture"
+    result = ok(client.post(base + "/disconnect", headers=h))
+    assert result["granted_scopes"] == {}
+    with tenant(app.state.db, owner) as c:
+        assert account(c, owner)["capabilities"] == {}
+        with pytest.raises(HTTPException):
+            access(c, owner, app.state.secret_key, "modify")

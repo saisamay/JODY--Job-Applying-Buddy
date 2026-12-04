@@ -30,6 +30,7 @@ def provision() -> None:
             db.execute(sql.SQL("REVOKE ALL ON FUNCTION public." + signature + " FROM PUBLIC"))
         for grant in [
             "USAGE ON SCHEMA public",
+            "SELECT, INSERT, UPDATE(is_read) ON mail_activity",
             "SELECT, INSERT ON vault_answers, application_packets, approval_requests, application_statuses",
             "UPDATE (approval_id,state) ON application_packets",
             "UPDATE (status) ON approval_requests",

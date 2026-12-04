@@ -415,6 +415,8 @@ gmail_accounts = Table(
     metadata,
     user_id(primary=True),
     Column("account", Text),
+    Column("pending_scope", Text),
+    doc("capabilities"),
     Column("grant", LargeBinary),
     Column("state", Text, nullable=False, server_default="Disconnected"),
     Column("history_id", Text),
@@ -479,4 +481,15 @@ packets = entity(
     CheckConstraint(
         "state IN ('needs_clarification','prepared','awaiting_approval','approved','handoff_started','uncertain','submitted','failed','cancelled','rejected','superseded')"
     ),
+)
+
+mail_activity = entity(
+    "mail_activity",
+    Column("event_key", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("application_id", Uuid),
+    ref("application_id", "applications"),
+    Column("sealed", LargeBinary, nullable=False),
+    Column("is_read", Boolean, nullable=False, server_default=text("false")),
+    UniqueConstraint("user_id", "event_key"),
 )

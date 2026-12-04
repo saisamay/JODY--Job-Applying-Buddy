@@ -297,8 +297,12 @@ export const policyApi = {
 export const gmailApi = {
   status: (t: string) =>
     request<Schema["GmailStatus"]>("/api/v1/gmail", "GET", t),
-  connect: (t: string) =>
-    request<Schema["Consent"]>("/api/v1/gmail/connect", "POST", t),
+  connect: (t: string, capability = "discovery") =>
+    request<Schema["Consent"]>(
+      "/api/v1/gmail/connect?capability=" + encodeURIComponent(capability),
+      "POST",
+      t,
+    ),
   callback: (t: string, state: string, code: string) =>
     request("/api/v1/gmail/callback", "POST", t, { state, code }),
   policy: (t: string, body: Schema["Policy"]) =>
@@ -451,5 +455,66 @@ export const handoffApi = {
       handoffPath + "/packets/" + packageId(id) + "/material",
       "GET",
       t,
+    ),
+};
+
+export type MailNotice = {
+  id: string;
+  kind: string;
+  read: boolean;
+  at: string;
+  application_id: string | null;
+  classification?: string;
+  facts?: Record<string, string>;
+  review?: boolean;
+  state?: string;
+  advanced?: boolean;
+  message?: string;
+  thread?: string;
+  role?: string;
+  company?: string;
+};
+export const mailTools = {
+  sync: (t: string, id: string) =>
+    request<{ state: string }>(
+      "/api/v1/gmail/response-sync/" + packageId(id),
+      "POST",
+      t,
+    ),
+  list: (t: string) =>
+    request<MailNotice[]>("/api/v1/gmail/activity", "GET", t),
+  read: (t: string, id: string) =>
+    request("/api/v1/gmail/activity/" + packageId(id) + "/read", "POST", t),
+  hygiene: (t: string, id: string, action: string, label: string) =>
+    request<{ state: string }>(
+      "/api/v1/gmail/activity/" + packageId(id) + "/hygiene",
+      "POST",
+      t,
+      { action, label, confirm: true },
+    ),
+  response: (t: string, id: string, message: string) =>
+    request<{ state: string }>(
+      "/api/v1/gmail/responses/" + packageId(id),
+      "POST",
+      t,
+      { message_id: message },
+    ),
+  authorize: (t: string, id: string, digest: string, key: string) =>
+    request<{ approval_id: string }>(
+      "/api/v1/gmail/delivery/" + packageId(id) + "/approve",
+      "POST",
+      t,
+      { digest },
+      key,
+    ),
+  send: (t: string, id: string, digest: string, approval: string) =>
+    request<{ state: string }>(
+      "/api/v1/gmail/delivery/" +
+        packageId(id) +
+        "/dispatch/" +
+        packageId(approval),
+      "POST",
+      t,
+      { digest },
     ),
 };
