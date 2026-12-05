@@ -175,3 +175,5 @@ These rows capture the owner's phase 1 foundation instructions. The original pro
 | GC05 | P0 | Preserve existing records, stage one-receipt repair comparison | Dry-run path; live read and repair require owner approval |
 
 Prompt 13 extends S04/S05 and D01/D06 with fixture-tested invite-only Google identity, rotating revocable device sessions, separately configured Gmail redirects, runtime-only Render startup and encrypted restore content digests. D02 has a bounded, tenant-selected on-demand path. Hosted migration, provider pilots, continuous worker, compiler qualification and release activation remain open.
+
+Prompt 13 rehearsal evidence for T03, S04, S05 and D06: restored and reconciled the actual encrypted hosted archive on isolated Neon PG18; verified head migration, scoped sessions, pgvector and restricted-role RLS. Deployment and live provider gates remain open. [Rehearsal results](DATABASE_MIGRATION.md#verified-isolated-restore--5-december-2026)
